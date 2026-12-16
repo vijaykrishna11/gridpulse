@@ -33,8 +33,8 @@ flowchart LR
 
 | phase | scope | state |
 |---|---|---|
-| 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | waiting on account setup |
-| 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **code complete**, not yet run live |
+| 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | EIA key done; GCP identity setup in progress |
+| 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
 | 2 | BigQuery load + dbt star schema | **code complete**, not yet run against BigQuery |
 | 3 | schedule + quality gates + revision checks | not started |
 | 4 | forecaster + EIA benchmark | not started |
@@ -43,8 +43,29 @@ flowchart LR
 
 ## Results
 
-None yet. Every number in this section will be copied from a run manifest and link to
+Every number here is copied from a run manifest on the `landing` branch and links to
 the GitHub Actions run that produced it. If it was not measured, it is not written here.
+
+**First live ingest, 2026-12-08 to 2026-12-14 UTC, 20 regions**
+([run 49692847747](https://github.com/vijaykrishna11/gridpulse/actions/runs/49692847747))
+
+| measure | value |
+|---|---:|
+| EIA rows received / expected | 6,600 / 6,720 |
+| EIA API requests | 2 |
+| EIA null values | 0 |
+| weather rows (38 points x 168 h) | 6,384 |
+| Open-Meteo requests | 38 |
+| partitions written (EIA + weather) | 276 + 266 |
+| wall time of the ingest step | 2 min 4 s |
+
+The 120 missing EIA rows are all PSCO day-ahead forecast hours that EIA did not publish
+(2026-12-09T08Z to 2026-12-14T07Z); actual demand is complete for all 20 regions. See
+the [verification log](docs/verification-log.md).
+
+**Replay of the same range** ([run 49693331919](https://github.com/vijaykrishna11/gridpulse/actions/runs/49693331919)): 276 of 276 EIA and 266 of 266
+weather partitions were `unchanged`, so no data file was rewritten. Idempotent
+without MERGE.
 
 ## Quickstart
 

@@ -10,6 +10,8 @@ committed next to the data on the `landing` branch under `_verification/`.
 | 2026-12-16 | offline contract tests (fakes only) | pass | CI `ci.yml` |
 | 2026-12-16 | `verify-eia-route` live (route, `hourly` frequency, `respondent`/`type` facets, `value` column, `D`/`DF` codes, 24-hour ERCO sample, `megawatthours`) | pass | [run 49692847747](https://github.com/vijaykrishna11/gridpulse/actions/runs/49692847747) |
 | 2026-12-16 | `validate-regions` live: all 20 registry codes present in EIA's respondent facet | pass | [run 49692847747](https://github.com/vijaykrishna11/gridpulse/actions/runs/49692847747) |
+| 2026-12-16 | both checks again; reports committed to `landing/_verification/` (route offers `hourly`, `local-hourly`; type codes `D`, `DF`, `NG`, `TI`; EIA lists 83 respondents) | pass | [run 49693331919](https://github.com/vijaykrishna11/gridpulse/actions/runs/49693331919) |
+| 2026-12-16 | replay idempotency: same 7-day range re-ingested | 276 of 276 EIA and 266 of 266 weather partitions `unchanged`; no data files rewritten | [run 49693331919](https://github.com/vijaykrishna11/gridpulse/actions/runs/49693331919) |
 
 ## Findings from the first live ingest (2026-12-08 to 2026-12-14 UTC)
 
