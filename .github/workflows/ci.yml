@@ -24,13 +24,32 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,warehouse]"
       - name: ruff
         run: ruff check src tests && ruff format --check src tests
       - name: mypy --strict
         run: mypy
       - name: pytest (no network)
         run: pytest --cov=gridpulse --cov-report=term-missing
+
+  dbt-parse:
+    runs-on: ubuntu-latest
+    env:
+      GCP_PROJECT_ID: ci-parse-only
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[warehouse]"
+      - name: seeds match the region registry
+        run: gridpulse export-seeds --out dbt/seeds --check
+      - name: dbt parse (no warehouse connection)
+        working-directory: dbt
+        run: dbt parse --target ci
 
   secrets-scan:
     runs-on: ubuntu-latest

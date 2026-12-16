@@ -35,7 +35,7 @@ flowchart LR
 |---|---|---|
 | 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | waiting on account setup |
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **code complete**, not yet run live |
-| 2 | BigQuery load + dbt star schema | not started |
+| 2 | BigQuery load + dbt star schema | **code complete**, not yet run against BigQuery |
 | 3 | schedule + quality gates + revision checks | not started |
 | 4 | forecaster + EIA benchmark | not started |
 | 5 | FastAPI + Streamlit + Pages | not started |
@@ -50,7 +50,7 @@ the GitHub Actions run that produced it. If it was not measured, it is not writt
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,warehouse]"
 pytest && mypy && ruff check src tests             # offline, no API key needed
 
 export EIA_API_KEY=...                              # your own key, never committed
@@ -61,6 +61,27 @@ gridpulse ingest --start 2026-12-07 --end 2026-12-13 --landing-root landing
 
 In CI the same steps run in [`ingest.yml`](.github/workflows/ingest.yml) (manual
 dispatch), which commits the landing zone to the `landing` branch.
+
+## Warehouse (BigQuery sandbox)
+
+`gridpulse load-bq` rebuilds the raw dataset from the full landing zone with load jobs
+(`WRITE_TRUNCATE`), then [`warehouse.yml`](.github/workflows/warehouse.yml) runs
+`dbt build`. Every model is a full-refresh table: the sandbox has no DML, so no MERGE and
+no incremental models.
+
+| dataset | models |
+|---|---|
+| `gridpulse_raw` | `raw_eia930`, `raw_weather_point`, `raw_eia930_revisions`, `raw_ingest_runs` |
+| `gridpulse_ref` | seeds `regions`, `weather_points` (generated from `regions.json`) |
+| `gridpulse_staging` | `stg_eia930` (QUALIFY dedup), `stg_weather_point`, `stg_eia930_revisions`, `int_weather_region_hourly` |
+| `gridpulse_marts` | `dim_region`, `dim_hour`, `fct_demand_hourly`, `fct_revisions`, `fct_ingest_runs` |
+
+`fct_demand_hourly` (region x UTC hour) carries actual demand, EIA's day-ahead forecast,
+region-local calendar fields and weight-averaged forecast weather. Quality gates: key
+uniqueness, referential integrity, accepted values, positive demand, no future actuals,
+seed weights summing to 1, plus warn-level checks for large restatements, demand
+spikes and missing weather. Source freshness is reported now and becomes a gate in
+Phase 3.
 
 ## Landing zone
 
@@ -86,6 +107,8 @@ logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md
 | `src/gridpulse/verify.py` | live route and registry checks |
 | `src/gridpulse/ingest.py` | orchestration + run manifests |
 | `src/gridpulse/regions.json` | 20 balancing authorities, weighted weather points |
+| `src/gridpulse/warehouse.py` | landing zone -> BigQuery raw tables (load jobs, explicit schemas) |
+| `dbt/` | staging, intermediate and mart models, data tests |
 | `docs/` | setup, contracts, decisions, verification log |
 
 ## Data and attribution

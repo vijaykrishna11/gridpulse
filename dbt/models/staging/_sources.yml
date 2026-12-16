@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: "{{ var('raw_dataset') }}"
+    description: Full-refresh projections of the landing zone, loaded by `gridpulse load-bq`.
+    tables:
+      - name: raw_eia930
+        description: EIA-930 hourly rows (types D and DF), one row per landed record.
+        loaded_at_field: period_utc
+        freshness:
+          warn_after: { count: 48, period: hour }
+          error_after: { count: 96, period: hour }
+        columns:
+          - name: period_utc
+            tests: [not_null]
+          - name: respondent
+            tests: [not_null]
+          - name: type
+            tests:
+              - accepted_values: { arguments: { values: ["D", "DF"] } }
+      - name: raw_weather_point
+        description: Open-Meteo historical-forecast hours per weather point.
+        loaded_at_field: time_utc
+        freshness:
+          warn_after: { count: 48, period: hour }
+          error_after: { count: 96, period: hour }
+      - name: raw_eia930_revisions
+        description: Restated EIA values detected on replay (old vs new).
+      - name: raw_ingest_runs
+        description: One row per ingest run manifest.

@@ -1,0 +1,21 @@
+region_code,region_name,timezone
+CISO,California ISO,America/Los_Angeles
+ERCO,ERCOT,America/Chicago
+PJM,PJM Interconnection,America/New_York
+MISO,Midcontinent ISO,America/Chicago
+NYIS,New York ISO,America/New_York
+ISNE,ISO New England,America/New_York
+SWPP,Southwest Power Pool,America/Chicago
+BPAT,Bonneville Power Administration,America/Los_Angeles
+FPL,Florida Power & Light,America/New_York
+FPC,Duke Energy Florida,America/New_York
+DUK,Duke Energy Carolinas,America/New_York
+SOCO,Southern Company,America/Chicago
+TVA,Tennessee Valley Authority,America/Chicago
+PACE,PacifiCorp East,America/Denver
+PACW,PacifiCorp West,America/Los_Angeles
+AZPS,Arizona Public Service,America/Phoenix
+SRP,Salt River Project,America/Phoenix
+NEVP,Nevada Power,America/Los_Angeles
+PSCO,Public Service Co. of Colorado,America/Denver
+LDWP,Los Angeles Dept. of Water & Power,America/Los_Angeles

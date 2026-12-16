@@ -24,3 +24,14 @@ ingested_at DESC) = 1` as a guard.
 
 **D7. Clients depend on a tiny `HttpClient` protocol.** All tests use fakes and a socket
 guard that fails any test that tries to open a connection.
+
+**D8. Raw load = one load job per table per run.** The loader concatenates every landed
+partition for a table and uploads it as one uncompressed NDJSON load job with an explicit
+schema, `ignore_unknown_values=False` and `max_bad_records=0`, so schema drift fails the
+run instead of being silently dropped. Rows sent must equal rows loaded or the run fails.
+
+**D9. One registry, two consumers.** `regions.json` feeds the Python ingest and, via
+`gridpulse export-seeds`, the dbt seeds. CI fails if the committed seeds drift.
+
+**D10. Cost guard.** The dbt profile sets `maximum_bytes_billed` to 1 GB per query, so a
+runaway query errors out instead of consuming the sandbox's 1 TiB monthly allowance.

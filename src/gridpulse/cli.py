@@ -26,9 +26,11 @@ from gridpulse.ingest import (
     write_revisions,
 )
 from gridpulse.regions import RegistryError, load_registry, select_regions
+from gridpulse.seeds import render_seeds
 from gridpulse.storage import LocalStorage
 from gridpulse.timeutil import parse_day, to_iso_z, utcnow
 from gridpulse.verify import Report, validate_regions, verify_eia_route
+from gridpulse.warehouse import BigQueryLoader, load_all
 from gridpulse.weather import OpenMeteoClient
 
 log = logging.getLogger("gridpulse")
@@ -135,6 +137,43 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_seeds(args: argparse.Namespace) -> int:
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    stale = []
+    for name, text in render_seeds(load_registry()).items():
+        path = out / name
+        current = path.read_text(encoding="utf-8") if path.exists() else None
+        if args.check:
+            if current != text:
+                stale.append(name)
+        else:
+            path.write_text(text, encoding="utf-8")
+    if stale:
+        print(f"seeds out of date: {', '.join(stale)}; run gridpulse export-seeds", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_load_bq(args: argparse.Namespace) -> int:
+    project = args.project or os.environ.get("GCP_PROJECT_ID", "")
+    if not project:
+        raise ConfigError("GCP project id missing: pass --project or set GCP_PROJECT_ID")
+    loader = BigQueryLoader(project, location=args.location)
+    results = load_all(LocalStorage(args.landing_root), loader, args.dataset)
+    lines = ["## BigQuery raw load", "", "| table | rows loaded |", "|---|---:|"]
+    for r in results:
+        print(f"{args.dataset}.{r.table}: {r.rows_loaded} rows")
+        lines.append(f"| `{r.table}` | {r.rows_loaded} |")
+    _step_summary("\n".join(lines) + "\n")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(
+            json.dumps([r.__dict__ for r in results], indent=2) + "\n", encoding="utf-8"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gridpulse", description=__doc__)
     p.add_argument("-v", "--verbose", action="store_true")
@@ -159,6 +198,19 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--regions", default="all", help="comma list of codes, or 'all'")
     i.add_argument("--landing-root", default="landing", help="landing zone directory")
     i.set_defaults(func=cmd_ingest)
+
+    s = sub.add_parser("export-seeds", help="write dbt seeds from the region registry")
+    s.add_argument("--out", default="dbt/seeds")
+    s.add_argument("--check", action="store_true", help="fail if committed seeds are stale")
+    s.set_defaults(func=cmd_export_seeds)
+
+    b = sub.add_parser("load-bq", help="full-refresh BigQuery raw tables from the landing zone")
+    b.add_argument("--landing-root", default="landing")
+    b.add_argument("--project", help="defaults to $GCP_PROJECT_ID")
+    b.add_argument("--dataset", default="gridpulse_raw")
+    b.add_argument("--location", default="US")
+    b.add_argument("--out", help="write a JSON load report here")
+    b.set_defaults(func=cmd_load_bq)
     return p
 
 

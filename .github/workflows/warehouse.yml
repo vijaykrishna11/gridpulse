@@ -1,0 +1,66 @@
+name: warehouse
+
+# Rebuilds BigQuery from the landing zone: raw load jobs, then dbt build.
+# Sandbox-safe: load jobs + CREATE OR REPLACE TABLE only. No DML, no streaming.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ingest]
+    types: [completed]
+
+permissions:
+  contents: read
+  id-token: write  # OIDC token for Workload Identity Federation (no key file)
+
+concurrency:
+  group: warehouse
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: landing
+          path: landing
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install ".[warehouse]"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Load raw tables (full refresh)
+        run: gridpulse load-bq --landing-root landing --out reports/load-bq.json
+
+      - name: dbt build (seeds, models, tests in DAG order)
+        working-directory: dbt
+        run: dbt build --target ci
+
+      - name: dbt source freshness (reported only until Phase 3 schedules ingest)
+        working-directory: dbt
+        continue-on-error: true
+        run: dbt source freshness --target ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: warehouse-${{ github.run_id }}
+          path: |
+            reports/
+            dbt/target/run_results.json
+            dbt/target/sources.json
+            dbt/target/manifest.json
+          if-no-files-found: ignore

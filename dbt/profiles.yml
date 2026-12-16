@@ -1,0 +1,18 @@
+# Auth: Application Default Credentials. In CI those come from
+# google-github-actions/auth via Workload Identity Federation, so no key file exists.
+gridpulse:
+  target: ci
+  outputs:
+    ci:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: gridpulse
+      location: "{{ env_var('GCP_LOCATION', 'US') }}"
+      threads: 4
+      priority: interactive
+      job_execution_timeout_seconds: 300
+      job_retries: 2
+      # Cost guard: any single query scanning > 1 GB fails instead of eating the
+      # sandbox's 1 TiB/month allowance.
+      maximum_bytes_billed: 1000000000

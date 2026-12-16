@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: stg_eia930
+    description: Deduplicated EIA-930 demand (D) and EIA day-ahead forecast (DF).
+    tests:
+      - unique_combination: { arguments: { columns: ["region_code", "series_type", "hour_utc"] } }
+    columns:
+      - name: region_code
+        tests:
+          - not_null
+          - relationships: { arguments: { to: ref('regions'), field: region_code } }
+      - name: series_type
+        tests:
+          - accepted_values: { arguments: { values: ["D", "DF"] } }
+      - name: hour_utc
+        tests: [not_null]
+      - name: value_units
+        tests:
+          - accepted_values:
+              arguments: { values: ["megawatthours"] }
+              config: { where: "value_units is not null" }
+  - name: stg_weather_point
+    tests:
+      - unique_combination: { arguments: { columns: ["point_key", "hour_utc"] } }
+    columns:
+      - name: point_key
+        tests:
+          - not_null
+          - relationships: { arguments: { to: ref('weather_points'), field: point_key } }
+  - name: stg_eia930_revisions
+    columns:
+      - name: revision_kind
+        tests:
+          - accepted_values: { arguments: { values: ["changed", "added", "removed"] } }

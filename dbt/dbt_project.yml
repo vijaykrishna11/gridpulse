@@ -1,0 +1,54 @@
+name: gridpulse
+version: "0.1.0"
+config-version: 2
+profile: gridpulse
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  raw_dataset: gridpulse_raw
+  weather_vars:
+    - temperature_2m
+    - relative_humidity_2m
+    - dew_point_2m
+    - apparent_temperature
+    - precipitation
+    - cloud_cover
+    - wind_speed_10m
+    - shortwave_radiation
+
+# BigQuery sandbox: no DML, so no incremental models (MERGE). Everything is a
+# full-refresh table built with CREATE OR REPLACE TABLE ... AS SELECT (DDL).
+models:
+  gridpulse:
+    +materialized: table
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: staging
+    marts:
+      +schema: marts
+
+seeds:
+  gridpulse:
+    +schema: ref
+    regions:
+      +column_types:
+        region_code: string
+        region_name: string
+        timezone: string
+    weather_points:
+      +column_types:
+        region_code: string
+        point_key: string
+        latitude: float64
+        longitude: float64
+        weight: float64
+
+flags:
+  send_anonymous_usage_stats: false
