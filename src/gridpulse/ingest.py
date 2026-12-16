@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
+import time
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
+from urllib.parse import urlsplit
 
 from gridpulse import __version__
 from gridpulse.eia import EiaClient, EiaRow
@@ -28,17 +31,28 @@ from gridpulse.storage import Storage
 from gridpulse.timeutil import iter_days, to_iso_z, utcnow
 from gridpulse.weather import OpenMeteoClient, WeatherRow
 
+log = logging.getLogger("gridpulse.ingest")
+
 
 class CountingHttp:
-    """Decorator that counts requests per client, for the manifest."""
+    """Decorator that counts and times requests per client, for the manifest and logs."""
 
-    def __init__(self, inner: HttpClient) -> None:
+    def __init__(self, inner: HttpClient, log_every: int = 25) -> None:
         self._inner = inner
+        self._log_every = log_every
         self.count = 0
+        self.seconds = 0.0
 
     def get_json(self, url: str, params: Params) -> Any:
         self.count += 1
-        return self._inner.get_json(url, params)
+        t0 = time.monotonic()
+        try:
+            return self._inner.get_json(url, params)
+        finally:
+            self.seconds += time.monotonic() - t0
+            if self._log_every and self.count % self._log_every == 0:
+                host = urlsplit(url).hostname
+                log.info("%s: %d requests, %.1f s in requests", host, self.count, self.seconds)
 
 
 def new_run_id() -> str:

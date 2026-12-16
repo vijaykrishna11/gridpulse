@@ -122,6 +122,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             client, storage, regions, types, start, ahead_end, run_id=run_id, ingested_at=started
         )
         summary.requests = counter.count
+        summary.extra["request_seconds"] = round(counter.seconds, 1)
         summaries["eia930"] = summary
         revisions_obj = write_revisions(storage, revs, run_id=run_id, day=started[:10])
     for name, feed in FEEDS.items():
@@ -138,6 +139,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             ingested_at=started,
         )
         wsummary.requests = whttp.count
+        wsummary.extra["request_seconds"] = round(whttp.seconds, 1)
         summaries[feed.source] = wsummary
 
     params: dict[str, Any] = {
