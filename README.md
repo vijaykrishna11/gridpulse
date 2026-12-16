@@ -15,6 +15,57 @@ Administration's own published day-ahead forecast for the same hours.
 * **Serving:** FastAPI (Vercel Hobby), Streamlit dashboard, static GitHub Pages snapshot.
 * **Cost:** $0. No component needs a payment method. See [decisions](docs/decisions.md).
 
+## In plain words
+
+**What it does.** Power companies have to guess tomorrow's electricity use today, hour
+by hour, so they can line up enough power plants. Guess too low and they pay for
+expensive last-minute power; guess too high and they pay for plants they didn't need.
+The U.S. Energy Information Administration (EIA), a government agency, publishes
+those next-day guesses for every big US grid region, along with what actually happened.
+
+GridPulse makes its own next-day guess for 20 of those regions and checks it against
+EIA's published one, on the same hours, after the fact. It runs by itself on free
+services: it collects the data, cleans and checks it, trains the model, scores it and
+publishes the results.
+
+**What the result means.** Over the 56 days from October 21 to December 15, 2026,
+GridPulse's guesses were off by **6.03%** on average. The published EIA guesses were
+off by **8.90%**, and simply copying the same hour from last week was off by 9.42%
+([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)).
+
+That headline needs two honest caveats:
+
+* **EIA's published forecast is still better in 11 of the 20 regions**, including Texas
+  (ERCOT: 1.12% vs 3.40%). GridPulse wins overall because EIA's numbers are far off in a
+  few regions, such as Duke Energy Florida and Colorado, not because it is better
+  everywhere.
+* **GridPulse tends to guess low** (by about 420 MWh an hour on average), which is the
+  next thing to fix.
+
+**Where to see it.** A public web page, a data API and a dashboard, below. They show the
+latest daily run, so their numbers can differ slightly from the run quoted above.
+
+**What it cost.** Nothing. No service in it has a payment card on file.
+
+## Live
+
+| what | address | for whom |
+|---|---|---|
+| web page | https://vijaykrishna11.github.io/gridpulse/ | anyone: headline numbers, a chart per region, the full table |
+| data API | https://gridpulse-iota-liard.vercel.app ([docs](https://gridpulse-iota-liard.vercel.app/docs)) | developers: the same numbers as JSON |
+| dashboard | https://vijay-gridpulse.streamlit.app | anyone: interactive view (may take a minute to wake up) |
+
+**Web page** (GitHub Pages): the four boxes are the error of each method, and the chart
+compares actual demand (black) with GridPulse (blue) and EIA's forecast (orange) for one
+region, including the hours still ahead.
+
+![GridPulse web page](docs/img/pages-site.png)
+
+**Data API** (FastAPI on Vercel): five read-only addresses that return the same results
+as data.
+
+![GridPulse API docs](docs/img/api-docs.png)
+
 ## Architecture
 
 ```mermaid
@@ -37,9 +88,9 @@ flowchart LR
 | 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | **done** |
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
 | 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
-| 3 | schedule + quality gates + revision checks | **done**: 3-hourly ingest, freshness gate, day-ahead weather feed verified live |
+| 3 | schedule + quality gates + revision checks | **done**: freshness gate, day-ahead weather feed verified live; GitHub has not yet started the 3-hourly schedule, so runs are started by hand for now |
 | 4 | forecaster + EIA benchmark | **done**: 6.03% MAPE vs EIA's 8.90% over 56 days ([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) |
-| 5 | FastAPI + Streamlit + Pages | Pages and API **live**; Streamlit pending ([steps](docs/PHASE5_DEPLOY.md)) |
+| 5 | FastAPI + Streamlit + Pages | **live**: page, API and dashboard (addresses above) |
 | 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
 
 ## Results
@@ -243,7 +294,7 @@ holds a credential. Setup: [Phase 5 deploy](docs/PHASE5_DEPLOY.md).
 |---|---|
 | static page | https://vijaykrishna11.github.io/gridpulse/ |
 | API | https://gridpulse-iota-liard.vercel.app ([`/health`](https://gridpulse-iota-liard.vercel.app/health), [`/v1/benchmark`](https://gridpulse-iota-liard.vercel.app/v1/benchmark), [`/v1/regions`](https://gridpulse-iota-liard.vercel.app/v1/regions), [`/v1/regions/ERCO`](https://gridpulse-iota-liard.vercel.app/v1/regions/ERCO)) |
-| dashboard | not deployed yet |
+| dashboard | https://vijay-gridpulse.streamlit.app |
 
 The API serves the snapshot from the latest forecast run and caches it for 5 minutes.
 
