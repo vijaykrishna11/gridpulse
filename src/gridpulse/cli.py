@@ -29,9 +29,9 @@ from gridpulse.regions import RegistryError, load_registry, select_regions
 from gridpulse.seeds import render_seeds
 from gridpulse.storage import LocalStorage
 from gridpulse.timeutil import parse_day, to_iso_z, utcnow
-from gridpulse.verify import Report, validate_regions, verify_eia_route
+from gridpulse.verify import Report, validate_regions, verify_eia_route, verify_weather_route
 from gridpulse.warehouse import BigQueryLoader, load_all
-from gridpulse.weather import OpenMeteoClient
+from gridpulse.weather import FEEDS, OpenMeteoClient
 
 log = logging.getLogger("gridpulse")
 
@@ -77,6 +77,24 @@ def cmd_validate_regions(args: argparse.Namespace) -> int:
     return _emit(validate_regions(client, load_registry()), args.out)
 
 
+def _weather_http() -> CountingHttp:
+    return CountingHttp(
+        RequestsHttpClient(RateLimiter(float_env("GRIDPULSE_WEATHER_MIN_INTERVAL_S", 0.25)))
+    )
+
+
+def cmd_verify_weather_route(args: argparse.Namespace) -> int:
+    names = [s.strip() for s in args.feeds.split(",") if s.strip()]
+    unknown = [n for n in names if n not in FEEDS]
+    if unknown:
+        raise SystemExit(f"unknown feeds {unknown}; choose from {sorted(FEEDS)}")
+    region = select_regions(load_registry(), args.probe)[0]
+    http = _weather_http()
+    clients = {n: OpenMeteoClient(http, FEEDS[n]) for n in names}
+    report = verify_weather_route(clients, region.points[0], utcnow().date(), args.history_days)
+    return _emit(report, args.out)
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
     start, end = parse_day(args.start), parse_day(args.end)
     if end < start:
@@ -100,12 +118,12 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         summary.requests = counter.count
         summaries["eia930"] = summary
         revisions_obj = write_revisions(storage, revs, run_id=run_id, day=started[:10])
-    if "weather" in sources:
-        whttp = CountingHttp(
-            RequestsHttpClient(RateLimiter(float_env("GRIDPULSE_WEATHER_MIN_INTERVAL_S", 0.25)))
-        )
+    for name, feed in FEEDS.items():
+        if name not in sources:
+            continue
+        whttp = _weather_http()
         wsummary = ingest_weather(
-            OpenMeteoClient(whttp),
+            OpenMeteoClient(whttp, feed),
             storage,
             regions,
             start,
@@ -114,7 +132,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             ingested_at=started,
         )
         wsummary.requests = whttp.count
-        summaries["open_meteo_hf"] = wsummary
+        summaries[feed.source] = wsummary
 
     params: dict[str, Any] = {
         "start": start.isoformat(),
@@ -190,10 +208,17 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--out", help="write the JSON report here")
     r.set_defaults(func=cmd_validate_regions)
 
+    w = sub.add_parser("verify-weather-route", help="check Open-Meteo feeds live")
+    w.add_argument("--feeds", default="weather,weather_pd1", help="comma list of feeds")
+    w.add_argument("--probe", default="ERCO", help="region whose first weather point is used")
+    w.add_argument("--history-days", type=int, default=0, help="also probe a day this far back")
+    w.add_argument("--out", help="write the JSON report here")
+    w.set_defaults(func=cmd_verify_weather_route)
+
     i = sub.add_parser("ingest", help="ingest a UTC day range into the landing zone")
     i.add_argument("--start", required=True, help="first UTC day, YYYY-MM-DD")
     i.add_argument("--end", required=True, help="last UTC day (inclusive), YYYY-MM-DD")
-    i.add_argument("--sources", default="eia,weather", help="comma list: eia,weather")
+    i.add_argument("--sources", default="eia,weather", help="comma list: eia,weather,weather_pd1")
     i.add_argument("--types", default=",".join(EXPECTED_TYPES), help="EIA type codes")
     i.add_argument("--regions", default="all", help="comma list of codes, or 'all'")
     i.add_argument("--landing-root", default="landing", help="landing zone directory")

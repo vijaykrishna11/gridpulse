@@ -106,6 +106,7 @@ def test_load_all_full_refresh_every_table() -> None:
     assert results == {
         "raw_eia930": 48,
         "raw_weather_point": 72,
+        "raw_weather_point_pd1": 0,
         "raw_eia930_revisions": 1,
         "raw_ingest_runs": 1,
     }

@@ -35,8 +35,10 @@ def eia_partition_key(type_code: str, respondent: str, day: str) -> str:
     return f"source=eia930/type={type_code}/respondent={respondent}/date={day}/{DATA_FILE}"
 
 
-def weather_partition_key(region: str, point_key: str, day: str) -> str:
-    return f"source=open_meteo_hf/region={region}/point={point_key}/date={day}/{DATA_FILE}"
+def weather_partition_key(
+    region: str, point_key: str, day: str, source: str = "open_meteo_hf"
+) -> str:
+    return f"source={source}/region={region}/point={point_key}/date={day}/{DATA_FILE}"
 
 
 def revisions_key(detected_day: str, run_id: str) -> str:

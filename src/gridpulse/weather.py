@@ -4,11 +4,15 @@ Design constraint: weather features come from archived model forecasts, never
 from the reanalysis/observation archive. Feeding observed temperature into a
 day-ahead model is target leakage and would void the EIA benchmark.
 
-Caveat recorded in docs/data-contracts.md: the historical-forecast endpoint
-stitches the *earliest hours* of successive model runs, so its lead time is
-shorter than a true 24h+ day-ahead forecast. Phase 4 decides (and documents)
-whether to switch features to Open-Meteo's previous-runs ``*_previous_day1``
-variables once that endpoint is verified.
+Two feeds, same row shape:
+
+* ``hf``: the historical-forecast endpoint. It stitches the *earliest hours* of
+  successive model runs, so its lead time is shorter than a day-ahead forecast.
+* ``pd1``: the previous-runs endpoint's ``<variable>_previous_day1`` columns,
+  the value each model run issued about one day earlier forecast for that hour.
+  That matches the lead time of EIA's day-ahead forecast, so the forecaster
+  trains on it. Stored under the plain variable names so both feeds share a
+  schema. ``gridpulse verify-weather-route`` checks it live before ingest.
 
 Data (c) Open-Meteo.com, CC BY 4.0. Non-commercial use, < 10k calls/day.
 """
@@ -25,6 +29,7 @@ from gridpulse.regions import Region, WeatherPoint
 from gridpulse.timeutil import chunk_days, parse_open_meteo_time, to_iso_z
 
 HISTORICAL_FORECAST_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
+PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 HOURLY_VARIABLES = (
     "temperature_2m",
     "relative_humidity_2m",
@@ -36,6 +41,22 @@ HOURLY_VARIABLES = (
     "shortwave_radiation",
 )
 MAX_DAYS_PER_CALL = 31
+
+
+@dataclass(frozen=True)
+class Feed:
+    name: str  # short id used on the CLI and in reports
+    source: str  # landing-zone source directory
+    url: str
+    suffix: str  # appended to each variable name in the request
+
+    def request_name(self, var: str) -> str:
+        return f"{var}{self.suffix}"
+
+
+HF = Feed("hf", "open_meteo_hf", HISTORICAL_FORECAST_URL, "")
+PD1 = Feed("pd1", "open_meteo_pd1", PREVIOUS_RUNS_URL, "_previous_day1")
+FEEDS: dict[str, Feed] = {"weather": HF, "weather_pd1": PD1}
 
 
 class WeatherContractError(RuntimeError):
@@ -62,7 +83,9 @@ class WeatherRow:
         }
 
 
-def parse_response(payload: Any, region: Region, point: WeatherPoint) -> list[WeatherRow]:
+def parse_response(
+    payload: Any, region: Region, point: WeatherPoint, feed: Feed = HF
+) -> list[WeatherRow]:
     if not isinstance(payload, dict):
         raise WeatherContractError("payload is not a JSON object")
     if payload.get("error"):
@@ -73,9 +96,10 @@ def parse_response(payload: Any, region: Region, point: WeatherPoint) -> list[We
     times: list[Any] = hourly["time"]
     columns: dict[str, list[Any]] = {}
     for var in HOURLY_VARIABLES:
-        col = hourly.get(var)
+        name = feed.request_name(var)
+        col = hourly.get(name)
         if not isinstance(col, list) or len(col) != len(times):
-            raise WeatherContractError(f"hourly.{var} missing or wrong length")
+            raise WeatherContractError(f"hourly.{name} missing or wrong length")
         columns[var] = col
     try:
         grid_lat = float(payload["latitude"])
@@ -99,27 +123,30 @@ def parse_response(payload: Any, region: Region, point: WeatherPoint) -> list[We
 
 
 class OpenMeteoClient:
-    def __init__(self, http: HttpClient, url: str = HISTORICAL_FORECAST_URL) -> None:
+    def __init__(self, http: HttpClient, feed: Feed = HF) -> None:
         self._http = http
-        self._url = url
+        self.feed = feed
         self.calls = 0
+
+    def params(self, point: WeatherPoint, start: date, end: date) -> list[tuple[str, Any]]:
+        return [
+            ("latitude", point.lat),
+            ("longitude", point.lon),
+            ("start_date", start.isoformat()),
+            ("end_date", end.isoformat()),
+            ("hourly", ",".join(self.feed.request_name(v) for v in HOURLY_VARIABLES)),
+            ("timezone", "UTC"),
+            ("temperature_unit", "celsius"),
+            ("wind_speed_unit", "kmh"),
+        ]
+
+    def fetch(self, point: WeatherPoint, start: date, end: date) -> Any:
+        self.calls += 1
+        return self._http.get_json(self.feed.url, self.params(point, start, end))
 
     def iter_point(
         self, region: Region, point: WeatherPoint, start: date, end: date
     ) -> Iterator[WeatherRow]:
         for chunk_start, chunk_end in chunk_days(start, end, MAX_DAYS_PER_CALL):
-            payload = self._http.get_json(
-                self._url,
-                [
-                    ("latitude", point.lat),
-                    ("longitude", point.lon),
-                    ("start_date", chunk_start.isoformat()),
-                    ("end_date", chunk_end.isoformat()),
-                    ("hourly", ",".join(HOURLY_VARIABLES)),
-                    ("timezone", "UTC"),
-                    ("temperature_unit", "celsius"),
-                    ("wind_speed_unit", "kmh"),
-                ],
-            )
-            self.calls += 1
-            yield from parse_response(payload, region, point)
+            payload = self.fetch(point, chunk_start, chunk_end)
+            yield from parse_response(payload, region, point, self.feed)

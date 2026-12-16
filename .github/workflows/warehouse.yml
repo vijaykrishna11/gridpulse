@@ -68,10 +68,11 @@ jobs:
         working-directory: dbt
         run: dbt build --target ci
 
-      - name: dbt source freshness (reported only until Phase 3 schedules ingest)
+      # Gate: fails the run when the newest raw row is older than 36 hours
+      # (warns after 12), so a stalled ingest cannot pass as a green build.
+      - name: dbt source freshness (gate)
         if: steps.gate.outputs.ready == 'true'
         working-directory: dbt
-        continue-on-error: true
         run: dbt source freshness --target ci
 
       - uses: actions/upload-artifact@v4

@@ -19,7 +19,9 @@ from gridpulse.eia import (
     EiaClient,
     EiaContractError,
 )
-from gridpulse.regions import Region
+from gridpulse.http import HttpError
+from gridpulse.regions import Region, WeatherPoint
+from gridpulse.weather import HOURLY_VARIABLES, OpenMeteoClient
 
 
 @dataclass
@@ -143,4 +145,76 @@ def validate_regions(client: EiaClient, regions: tuple[Region, ...]) -> Report:
             found,
             f"registry={r.name!r} eia={live.get(r.code)!r}" if found else "not in live facet",
         )
+    return report
+
+
+def _weather_probe(
+    report: Report, client: OpenMeteoClient, point: WeatherPoint, day: date, label: str
+) -> tuple[dict[str, int], dict[str, Any]] | None:
+    """Fetch one day for one point; return non-null counts per variable and the hourly block."""
+    feed = client.feed
+    try:
+        payload = client.fetch(point, day, day)
+    except HttpError as exc:
+        report.add(f"{feed.name} {label} request", False, str(exc))
+        return None
+    hourly = payload.get("hourly") if isinstance(payload, dict) else None
+    if not isinstance(hourly, dict) or not isinstance(hourly.get("time"), list):
+        reason = payload.get("reason") if isinstance(payload, dict) else None
+        report.add(f"{feed.name} {label} response", False, f"no hourly.time array ({reason})")
+        return None
+    counts: dict[str, int] = {}
+    for var in HOURLY_VARIABLES:
+        col = hourly.get(feed.request_name(var))
+        counts[var] = sum(v is not None for v in col) if isinstance(col, list) else -1
+    return counts, hourly
+
+
+def verify_weather_route(
+    clients: dict[str, OpenMeteoClient],
+    point: WeatherPoint,
+    today: date,
+    history_days: int = 0,
+) -> Report:
+    """Check each Open-Meteo feed returns every variable for a recent day.
+
+    Optionally also records how much of a day ``history_days`` ago is filled, which
+    tells a backfill how far back a feed reaches. That figure is a fact, not a check.
+    """
+    report = Report("verify-weather-route")
+    probe_day = today - timedelta(days=3)
+    report.facts["probe_point"] = [point.lat, point.lon]
+    report.facts["probe_day"] = probe_day.isoformat()
+    temps: dict[str, list[Any]] = {}
+    for name, client in clients.items():
+        probed = _weather_probe(report, client, point, probe_day, "recent")
+        if probed is None:
+            continue
+        counts, hourly = probed
+        report.facts[f"{name}_non_null_hours"] = counts
+        missing = [v for v, n in counts.items() if n < 0]
+        report.add(
+            f"{client.feed.name} variables present",
+            not missing,
+            f"requested {len(counts)} variables, missing {missing or 'none'}",
+        )
+        sparse = [v for v, n in counts.items() if 0 <= n < 24]
+        report.add(
+            f"{client.feed.name} 24 of 24 hours filled",
+            not sparse,
+            f"variables with gaps: {sparse or 'none'}",
+        )
+        temps[name] = list(hourly.get(client.feed.request_name("temperature_2m")) or [])
+        if history_days > 0:
+            old_day = today - timedelta(days=history_days)
+            old = _weather_probe(report, client, point, old_day, "history")
+            report.facts[f"{name}_history_{old_day.isoformat()}_non_null_hours"] = (
+                old[0] if old else None
+            )
+    if len(temps) == 2:
+        a, b = temps.values()
+        differ = sum(
+            1 for x, y in zip(a, b, strict=False) if x is not None and y is not None and x != y
+        )
+        report.facts["temperature_hours_that_differ_between_feeds"] = differ
     return report

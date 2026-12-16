@@ -1,7 +1,11 @@
 name: ingest
 
-# Manual dispatch only for now; the hourly cron arrives with Phase 3's quality gates.
+# Scheduled every 3 hours over a rolling window (today and the two days before, UTC),
+# so late EIA hours land and restatements show up in the revisions ledger.
+# Manual dispatch backfills any range.
 on:
+  schedule:
+    - cron: "17 */3 * * *"
   workflow_dispatch:
     inputs:
       start:
@@ -11,8 +15,8 @@ on:
         description: "Last UTC day, inclusive (YYYY-MM-DD)"
         required: true
       sources:
-        description: "eia,weather"
-        default: "eia,weather"
+        description: "eia,weather,weather_pd1"
+        default: "eia,weather,weather_pd1"
       regions:
         description: "Comma list of BA codes, or all"
         default: "all"
@@ -42,16 +46,46 @@ jobs:
           cache: pip
       - run: pip install .
 
+      - name: Resolve window
+        id: window
+        env:
+          IN_START: ${{ inputs.start }}
+          IN_END: ${{ inputs.end }}
+          IN_SOURCES: ${{ inputs.sources }}
+          IN_REGIONS: ${{ inputs.regions }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            start=$(date -u -d '2 days ago' +%F); end=$(date -u +%F)
+            sources=eia,weather,weather_pd1; regions=all
+          else
+            start="$IN_START"; end="$IN_END"; sources="$IN_SOURCES"; regions="$IN_REGIONS"
+          fi
+          for v in "$start" "$end"; do
+            [[ "$v" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date: $v"; exit 2; }
+          done
+          [[ "$sources" =~ ^[a-z0-9_,]+$ && "$regions" =~ ^[A-Za-z,]+$ ]] || { echo "bad input"; exit 2; }
+          { echo "start=$start"; echo "end=$end"; echo "sources=$sources"; echo "regions=$regions"; } >> "$GITHUB_OUTPUT"
+
       - name: Verify EIA route contract (rule 4)
         run: gridpulse verify-eia-route --out reports/verify-eia-route.json
       - name: Validate region registry against EIA (rule 4)
         run: gridpulse validate-regions --out reports/validate-regions.json
 
+      - name: Verify Open-Meteo feeds (variables present, 24 of 24 hours)
+        env:
+          SOURCES: ${{ steps.window.outputs.sources }}
+        run: |
+          feeds=$(echo "$SOURCES" | tr ',' '\n' | { grep -E '^weather' || true; } | paste -sd, -)
+          if [ -n "$feeds" ]; then
+            gridpulse verify-weather-route --feeds "$feeds" --history-days 365 \
+              --out reports/verify-weather-route.json
+          fi
+
       - name: Ingest
         run: >
           gridpulse ingest
-          --start "${{ inputs.start }}" --end "${{ inputs.end }}"
-          --sources "${{ inputs.sources }}" --regions "${{ inputs.regions }}"
+          --start "${{ steps.window.outputs.start }}" --end "${{ steps.window.outputs.end }}"
+          --sources "${{ steps.window.outputs.sources }}" --regions "${{ steps.window.outputs.regions }}"
           --landing-root landing
 
       - name: Keep verification reports with the data they gate
@@ -68,7 +102,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes (replay was a no-op)." >> "$GITHUB_STEP_SUMMARY"
           else
-            git commit -q -m "ingest ${{ inputs.start }}..${{ inputs.end }} run ${{ github.run_id }}"
+            git commit -q -m "ingest ${{ steps.window.outputs.start }}..${{ steps.window.outputs.end }} run ${{ github.run_id }}"
             git push origin HEAD:landing
           fi
 

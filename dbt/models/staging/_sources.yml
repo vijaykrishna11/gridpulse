@@ -10,8 +10,8 @@ sources:
         config:
           loaded_at_field: period_utc
           freshness:
-            warn_after: { count: 48, period: hour }
-            error_after: { count: 96, period: hour }
+            warn_after: { count: 12, period: hour }
+            error_after: { count: 36, period: hour }
         columns:
           - name: period_utc
             data_tests: [not_null]
@@ -25,8 +25,10 @@ sources:
         config:
           loaded_at_field: time_utc
           freshness:
-            warn_after: { count: 48, period: hour }
-            error_after: { count: 96, period: hour }
+            warn_after: { count: 12, period: hour }
+            error_after: { count: 36, period: hour }
+      - name: raw_weather_point_pd1
+        description: Open-Meteo previous-runs hours (`*_previous_day1`) per weather point.
       - name: raw_eia930_revisions
         description: Restated EIA values detected on replay (old vs new).
       - name: raw_ingest_runs

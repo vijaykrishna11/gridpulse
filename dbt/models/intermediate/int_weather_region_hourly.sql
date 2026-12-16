@@ -1,7 +1,8 @@
--- Region weather = weight-normalised mean of its points. Weights are renormalised
+-- One row per feed x region x UTC hour. Region weather = weight-normalised mean of its points. Weights are renormalised
 -- over the points that actually reported a value, so one missing city does not
 -- drag the regional average toward zero.
 select
+    w.feed,
     w.region_code,
     w.hour_utc,
     count(*) as weather_points_reporting,
@@ -14,4 +15,4 @@ select
 from {{ ref('stg_weather_point') }} as w
 inner join {{ ref('weather_points') }} as p
     on w.point_key = p.point_key
-group by w.region_code, w.hour_utc
+group by w.feed, w.region_code, w.hour_utc

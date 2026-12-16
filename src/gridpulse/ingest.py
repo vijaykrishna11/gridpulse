@@ -166,7 +166,9 @@ def ingest_weather(
             for day, rows in sorted(by_day.items()):
                 result = write_partition(
                     storage,
-                    weather_partition_key(region.code, point.key(region.code), day),
+                    weather_partition_key(
+                        region.code, point.key(region.code), day, client.feed.source
+                    ),
                     [r.to_record() for r in rows],
                     sort_fields=("time_utc",),
                     value_field="temperature_2m",

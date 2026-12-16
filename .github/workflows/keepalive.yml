@@ -1,0 +1,26 @@
+name: keepalive
+
+# GitHub turns off scheduled workflows in a public repo after 60 days without
+# activity on it. Re-enabling them through the API once a month keeps the
+# schedule alive without making commits.
+on:
+  schedule:
+    - cron: "41 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Re-enable scheduled workflows
+        run: |
+          for wf in ingest.yml warehouse.yml keepalive.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
+            echo "enabled $wf" >> "$GITHUB_STEP_SUMMARY"
+          done

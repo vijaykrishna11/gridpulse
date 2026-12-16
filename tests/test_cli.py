@@ -92,3 +92,49 @@ def test_ingest_end_to_end(router: Router, tmp_path: Path) -> None:
 def test_ingest_rejects_reversed_range(router: Router) -> None:
     with pytest.raises(SystemExit):
         cli.main(["ingest", "--start", "2026-12-02", "--end", "2026-12-01"])
+
+
+def test_ingest_previous_day1_feed(router: Router, tmp_path: Path) -> None:
+    root = tmp_path / "landing"
+    args = ["ingest", "--start", "2026-12-01", "--end", "2026-12-01", "--regions", "ERCO"]
+    args += ["--sources", "weather_pd1", "--landing-root", str(root)]
+    assert cli.main(args) == 0
+    files = [p.relative_to(root).as_posix() for p in root.rglob("*.gz")]
+    assert sum(f.startswith("source=open_meteo_pd1/") for f in files) == 3
+    assert not any(f.startswith(("source=open_meteo_hf/", "source=eia930/")) for f in files)
+
+
+def test_verify_weather_route(router: Router, tmp_path: Path) -> None:
+    out = tmp_path / "w.json"
+    args = ["verify-weather-route", "--history-days", "365", "--out", str(out)]
+    assert cli.main(args) == 0
+    report = json.loads(out.read_text())
+    assert report["ok"] is True
+    assert report["facts"]["temperature_hours_that_differ_between_feeds"] == 0
+    hist = [k for k in report["facts"] if "_history_" in k]
+    assert len(hist) == 2
+    calls = len(router.weather.calls)
+    assert calls == 4  # recent + history, per feed
+
+
+def test_verify_weather_route_flags_missing_variables(
+    router: Router, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = router.weather.get_json
+
+    def drop_wind(url: str, params: Any) -> Any:
+        payload = real(url, params)
+        if "previous-runs-api" in url:
+            del payload["hourly"]["wind_speed_10m_previous_day1"]
+        return payload
+
+    monkeypatch.setattr(router.weather, "get_json", drop_wind)
+    assert cli.main(["verify-weather-route", "--out", str(tmp_path / "w.json")]) == 1
+    report = json.loads((tmp_path / "w.json").read_text())
+    failed = [c["name"] for c in report["checks"] if not c["ok"]]
+    assert failed == ["pd1 variables present"]
+
+
+def test_verify_weather_route_rejects_unknown_feed(router: Router) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["verify-weather-route", "--feeds", "nope"])

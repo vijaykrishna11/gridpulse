@@ -27,6 +27,17 @@ _INGEST: tuple[Field, ...] = (
 )
 
 
+_WEATHER: tuple[Field, ...] = (
+    ("time_utc", "TIMESTAMP", "REQUIRED"),
+    ("region", "STRING", "REQUIRED"),
+    ("point_key", "STRING", "REQUIRED"),
+    ("grid_lat", "FLOAT64", "NULLABLE"),
+    ("grid_lon", "FLOAT64", "NULLABLE"),
+    *((v, "FLOAT64", "NULLABLE") for v in HOURLY_VARIABLES),
+    *_INGEST,
+)
+
+
 @dataclass(frozen=True)
 class RawTable:
     name: str
@@ -49,19 +60,8 @@ RAW_TABLES: tuple[RawTable, ...] = (
             *_INGEST,
         ),
     ),
-    RawTable(
-        "raw_weather_point",
-        "source=open_meteo_hf/",
-        (
-            ("time_utc", "TIMESTAMP", "REQUIRED"),
-            ("region", "STRING", "REQUIRED"),
-            ("point_key", "STRING", "REQUIRED"),
-            ("grid_lat", "FLOAT64", "NULLABLE"),
-            ("grid_lon", "FLOAT64", "NULLABLE"),
-            *((v, "FLOAT64", "NULLABLE") for v in HOURLY_VARIABLES),
-            *_INGEST,
-        ),
-    ),
+    RawTable("raw_weather_point", "source=open_meteo_hf/", _WEATHER),
+    RawTable("raw_weather_point_pd1", "source=open_meteo_pd1/", _WEATHER),
     RawTable(
         "raw_eia930_revisions",
         "source=eia930_revisions/",

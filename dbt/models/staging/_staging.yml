@@ -22,8 +22,11 @@ models:
               config: { where: "value_units is not null" }
   - name: stg_weather_point
     data_tests:
-      - unique_combination: { arguments: { columns: ["point_key", "hour_utc"] } }
+      - unique_combination: { arguments: { columns: ["feed", "point_key", "hour_utc"] } }
     columns:
+      - name: feed
+        data_tests:
+          - accepted_values: { arguments: { values: ["hf", "pd1"] } }
       - name: point_key
         data_tests:
           - not_null

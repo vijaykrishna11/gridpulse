@@ -97,7 +97,9 @@ class FakeEia:
         raise AssertionError(f"unexpected url {url}")
 
 
-def open_meteo_payload(start: date, end: date, lat: float, lon: float) -> dict[str, Any]:
+def open_meteo_payload(
+    start: date, end: date, lat: float, lon: float, suffix: str = ""
+) -> dict[str, Any]:
     times = []
     day = start
     while day <= end:
@@ -106,7 +108,7 @@ def open_meteo_payload(start: date, end: date, lat: float, lon: float) -> dict[s
         day += timedelta(days=1)
     hourly: dict[str, Any] = {"time": times}
     for i, var in enumerate(HOURLY_VARIABLES):
-        hourly[var] = [float(i + j % 24) for j in range(len(times))]
+        hourly[f"{var}{suffix}"] = [float(i + j % 24) for j in range(len(times))]
     return {"latitude": round(lat, 2), "longitude": round(lon, 2), "hourly": hourly}
 
 
@@ -115,12 +117,14 @@ class FakeOpenMeteo:
         self.calls: list[dict[str, str]] = []
 
     def get_json(self, url: str, params: Params) -> Any:
-        assert "historical-forecast-api" in url
+        assert "historical-forecast-api" in url or "previous-runs-api" in url
         p = {k: str(v) for k, v in params}
+        p["url"] = url
         self.calls.append(p)
         return open_meteo_payload(
             date.fromisoformat(p["start_date"]),
             date.fromisoformat(p["end_date"]),
             float(p["latitude"]),
             float(p["longitude"]),
+            "_previous_day1" if "previous-runs-api" in url else "",
         )
