@@ -1,0 +1,63 @@
+{
+  "_comment": "Balancing-authority registry. Codes are EIA-930 respondent IDs and are UNVERIFIED until `gridpulse validate-regions` passes against the live facet list. Weather points are load-center cities with hand-set weights (population-proportional, rounded); they are a modelling choice, not EIA data.",
+  "regions": [
+    {"code": "CISO", "name": "California ISO", "timezone": "America/Los_Angeles", "points": [
+      {"id": "riverside", "lat": 33.95, "lon": -117.40, "weight": 0.40},
+      {"id": "san_francisco", "lat": 37.77, "lon": -122.42, "weight": 0.35},
+      {"id": "san_diego", "lat": 32.72, "lon": -117.16, "weight": 0.25}]},
+    {"code": "ERCO", "name": "ERCOT", "timezone": "America/Chicago", "points": [
+      {"id": "houston", "lat": 29.76, "lon": -95.37, "weight": 0.40},
+      {"id": "dallas", "lat": 32.78, "lon": -96.80, "weight": 0.40},
+      {"id": "san_antonio", "lat": 29.42, "lon": -98.49, "weight": 0.20}]},
+    {"code": "PJM", "name": "PJM Interconnection", "timezone": "America/New_York", "points": [
+      {"id": "philadelphia", "lat": 39.95, "lon": -75.17, "weight": 0.35},
+      {"id": "washington_dc", "lat": 38.91, "lon": -77.04, "weight": 0.35},
+      {"id": "chicago", "lat": 41.88, "lon": -87.63, "weight": 0.30}]},
+    {"code": "MISO", "name": "Midcontinent ISO", "timezone": "America/Chicago", "points": [
+      {"id": "detroit", "lat": 42.33, "lon": -83.05, "weight": 0.35},
+      {"id": "st_louis", "lat": 38.63, "lon": -90.20, "weight": 0.35},
+      {"id": "minneapolis", "lat": 44.98, "lon": -93.27, "weight": 0.30}]},
+    {"code": "NYIS", "name": "New York ISO", "timezone": "America/New_York", "points": [
+      {"id": "new_york_city", "lat": 40.71, "lon": -74.01, "weight": 0.70},
+      {"id": "buffalo", "lat": 42.89, "lon": -78.88, "weight": 0.30}]},
+    {"code": "ISNE", "name": "ISO New England", "timezone": "America/New_York", "points": [
+      {"id": "boston", "lat": 42.36, "lon": -71.06, "weight": 0.70},
+      {"id": "hartford", "lat": 41.76, "lon": -72.67, "weight": 0.30}]},
+    {"code": "SWPP", "name": "Southwest Power Pool", "timezone": "America/Chicago", "points": [
+      {"id": "oklahoma_city", "lat": 35.47, "lon": -97.52, "weight": 0.50},
+      {"id": "kansas_city", "lat": 39.10, "lon": -94.58, "weight": 0.50}]},
+    {"code": "BPAT", "name": "Bonneville Power Administration", "timezone": "America/Los_Angeles", "points": [
+      {"id": "portland", "lat": 45.52, "lon": -122.68, "weight": 0.50},
+      {"id": "spokane", "lat": 47.66, "lon": -117.43, "weight": 0.50}]},
+    {"code": "FPL", "name": "Florida Power & Light", "timezone": "America/New_York", "points": [
+      {"id": "miami", "lat": 25.76, "lon": -80.19, "weight": 0.60},
+      {"id": "fort_myers", "lat": 26.64, "lon": -81.87, "weight": 0.40}]},
+    {"code": "FPC", "name": "Duke Energy Florida", "timezone": "America/New_York", "points": [
+      {"id": "orlando", "lat": 28.54, "lon": -81.38, "weight": 0.60},
+      {"id": "st_petersburg", "lat": 27.77, "lon": -82.64, "weight": 0.40}]},
+    {"code": "DUK", "name": "Duke Energy Carolinas", "timezone": "America/New_York", "points": [
+      {"id": "charlotte", "lat": 35.23, "lon": -80.84, "weight": 1.00}]},
+    {"code": "SOCO", "name": "Southern Company", "timezone": "America/Chicago", "points": [
+      {"id": "atlanta", "lat": 33.75, "lon": -84.39, "weight": 0.70},
+      {"id": "birmingham", "lat": 33.52, "lon": -86.80, "weight": 0.30}]},
+    {"code": "TVA", "name": "Tennessee Valley Authority", "timezone": "America/Chicago", "points": [
+      {"id": "nashville", "lat": 36.16, "lon": -86.78, "weight": 0.50},
+      {"id": "memphis", "lat": 35.15, "lon": -90.05, "weight": 0.25},
+      {"id": "knoxville", "lat": 35.96, "lon": -83.92, "weight": 0.25}]},
+    {"code": "PACE", "name": "PacifiCorp East", "timezone": "America/Denver", "points": [
+      {"id": "salt_lake_city", "lat": 40.76, "lon": -111.89, "weight": 1.00}]},
+    {"code": "PACW", "name": "PacifiCorp West", "timezone": "America/Los_Angeles", "points": [
+      {"id": "medford", "lat": 42.33, "lon": -122.87, "weight": 0.50},
+      {"id": "yakima", "lat": 46.60, "lon": -120.51, "weight": 0.50}]},
+    {"code": "AZPS", "name": "Arizona Public Service", "timezone": "America/Phoenix", "points": [
+      {"id": "phoenix", "lat": 33.45, "lon": -112.07, "weight": 1.00}]},
+    {"code": "SRP", "name": "Salt River Project", "timezone": "America/Phoenix", "points": [
+      {"id": "tempe", "lat": 33.43, "lon": -111.94, "weight": 1.00}]},
+    {"code": "NEVP", "name": "Nevada Power", "timezone": "America/Los_Angeles", "points": [
+      {"id": "las_vegas", "lat": 36.17, "lon": -115.14, "weight": 1.00}]},
+    {"code": "PSCO", "name": "Public Service Co. of Colorado", "timezone": "America/Denver", "points": [
+      {"id": "denver", "lat": 39.74, "lon": -104.99, "weight": 1.00}]},
+    {"code": "LDWP", "name": "Los Angeles Dept. of Water & Power", "timezone": "America/Los_Angeles", "points": [
+      {"id": "los_angeles", "lat": 34.05, "lon": -118.24, "weight": 1.00}]}
+  ]
+}

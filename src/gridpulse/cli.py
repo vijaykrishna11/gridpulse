@@ -1,0 +1,180 @@
+"""``gridpulse`` command line."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from gridpulse.config import ConfigError, eia_api_key, float_env
+from gridpulse.eia import EXPECTED_TYPES, EiaClient, EiaContractError
+from gridpulse.http import HttpError, RateLimiter, RequestsHttpClient
+from gridpulse.ingest import (
+    CountingHttp,
+    SourceSummary,
+    build_manifest,
+    ingest_eia,
+    ingest_weather,
+    manifest_markdown,
+    new_run_id,
+    write_manifest,
+    write_revisions,
+)
+from gridpulse.regions import RegistryError, load_registry, select_regions
+from gridpulse.storage import LocalStorage
+from gridpulse.timeutil import parse_day, to_iso_z, utcnow
+from gridpulse.verify import Report, validate_regions, verify_eia_route
+from gridpulse.weather import OpenMeteoClient
+
+log = logging.getLogger("gridpulse")
+
+
+def _eia_client() -> tuple[EiaClient, CountingHttp]:
+    http = CountingHttp(
+        RequestsHttpClient(RateLimiter(float_env("GRIDPULSE_EIA_MIN_INTERVAL_S", 0.5)))
+    )
+    return EiaClient(http, eia_api_key()), http
+
+
+def _emit(report: Report, out: str | None) -> int:
+    doc = report.to_dict()
+    print(json.dumps(doc, indent=2))
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    _step_summary(report.to_markdown())
+    return 0 if report.ok else 1
+
+
+def _step_summary(markdown: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with Path(path).open("a", encoding="utf-8") as fh:
+            fh.write(markdown + "\n")
+
+
+def cmd_regions(_: argparse.Namespace) -> int:
+    for r in load_registry():
+        pts = ", ".join(f"{p.id}({p.weight:.2f})" for p in r.points)
+        print(f"{r.code:5} {r.timezone:20} {r.name}  [{pts}]")
+    return 0
+
+
+def cmd_verify_eia_route(args: argparse.Namespace) -> int:
+    client, _ = _eia_client()
+    return _emit(verify_eia_route(client, args.probe, utcnow().date()), args.out)
+
+
+def cmd_validate_regions(args: argparse.Namespace) -> int:
+    client, _ = _eia_client()
+    return _emit(validate_regions(client, load_registry()), args.out)
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    start, end = parse_day(args.start), parse_day(args.end)
+    if end < start:
+        raise SystemExit("--end is before --start")
+    if (end - start).days > 366:
+        raise SystemExit("range capped at 366 days per run; split backfills")
+    regions = select_regions(load_registry(), args.regions)
+    sources = [s.strip() for s in args.sources.split(",") if s.strip()]
+    types = [t.strip().upper() for t in args.types.split(",") if t.strip()]
+    storage = LocalStorage(args.landing_root)
+    run_id = new_run_id()
+    started = to_iso_z(utcnow())
+    summaries: dict[str, SourceSummary] = {}
+    revisions_obj: str | None = None
+
+    if "eia" in sources:
+        client, counter = _eia_client()
+        summary, revs = ingest_eia(
+            client, storage, regions, types, start, end, run_id=run_id, ingested_at=started
+        )
+        summary.requests = counter.count
+        summaries["eia930"] = summary
+        revisions_obj = write_revisions(storage, revs, run_id=run_id, day=started[:10])
+    if "weather" in sources:
+        whttp = CountingHttp(
+            RequestsHttpClient(RateLimiter(float_env("GRIDPULSE_WEATHER_MIN_INTERVAL_S", 0.25)))
+        )
+        wsummary = ingest_weather(
+            OpenMeteoClient(whttp),
+            storage,
+            regions,
+            start,
+            end,
+            run_id=run_id,
+            ingested_at=started,
+        )
+        wsummary.requests = whttp.count
+        summaries["open_meteo_hf"] = wsummary
+
+    params: dict[str, Any] = {
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "sources": sources,
+        "types": types,
+        "regions": [r.code for r in regions],
+    }
+    manifest = build_manifest(
+        run_id=run_id,
+        started_at=started,
+        params=params,
+        sources=summaries,
+        revisions_object=revisions_obj,
+    )
+    key = write_manifest(storage, manifest)
+    print(json.dumps(manifest, indent=2))
+    log.info("manifest written to %s", key)
+    _step_summary(manifest_markdown(manifest))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="gridpulse", description=__doc__)
+    p.add_argument("-v", "--verbose", action="store_true")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("regions", help="list the region registry").set_defaults(func=cmd_regions)
+
+    v = sub.add_parser("verify-eia-route", help="check the EIA-930 route contract live")
+    v.add_argument("--probe", default="ERCO", help="respondent used for the sample pull")
+    v.add_argument("--out", help="write the JSON report here")
+    v.set_defaults(func=cmd_verify_eia_route)
+
+    r = sub.add_parser("validate-regions", help="check registry codes against EIA's facet list")
+    r.add_argument("--out", help="write the JSON report here")
+    r.set_defaults(func=cmd_validate_regions)
+
+    i = sub.add_parser("ingest", help="ingest a UTC day range into the landing zone")
+    i.add_argument("--start", required=True, help="first UTC day, YYYY-MM-DD")
+    i.add_argument("--end", required=True, help="last UTC day (inclusive), YYYY-MM-DD")
+    i.add_argument("--sources", default="eia,weather", help="comma list: eia,weather")
+    i.add_argument("--types", default=",".join(EXPECTED_TYPES), help="EIA type codes")
+    i.add_argument("--regions", default="all", help="comma list of codes, or 'all'")
+    i.add_argument("--landing-root", default="landing", help="landing zone directory")
+    i.set_defaults(func=cmd_ingest)
+    return p
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    try:
+        rc: int = args.func(args)
+    except (ConfigError, RegistryError, HttpError, EiaContractError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,99 @@
+# GridPulse
+
+[![ci](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml)
+
+An hourly US electricity-demand pipeline that ends in an **externally anchored** ML
+result: a day-ahead demand forecaster benchmarked against the U.S. Energy Information
+Administration's own published day-ahead forecast for the same hours.
+
+* **Source:** EIA-930 hourly demand (`D`) and EIA day-ahead demand forecast (`DF`) for
+  20 balancing authorities, plus hourly *forecast* weather from Open-Meteo.
+* **Cloud + data engineering:** idempotent ingest into a versioned landing zone,
+  BigQuery load, dbt star schema, data-quality gates, revision tracking, scheduled on
+  GitHub Actions.
+* **ML:** gradient-boosted day-ahead forecaster tracked with MLflow, scored against EIA.
+* **Serving:** FastAPI (Vercel Hobby), Streamlit dashboard, static GitHub Pages snapshot.
+* **Cost:** $0. No component needs a payment method. See [decisions](docs/decisions.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  EIA[EIA API v2<br/>EIA-930 D + DF] --> ING[gridpulse ingest<br/>retries, rate limit,<br/>contract checks]
+  OM[Open-Meteo<br/>historical forecast] --> ING
+  ING --> LZ[(landing branch<br/>gz NDJSON, Hive partitions<br/>+ revisions + manifests)]
+  LZ --> BQ[(BigQuery sandbox<br/>raw, full refresh)]
+  BQ --> DBT[dbt star schema<br/>tests + freshness]
+  DBT --> ML[forecaster<br/>MLflow]
+  ML --> BENCH[benchmark vs EIA DF]
+  DBT --> API[FastAPI] & DASH[Streamlit] & PAGES[GitHub Pages]
+```
+
+## Status
+
+| phase | scope | state |
+|---|---|---|
+| 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | waiting on account setup |
+| 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **code complete**, not yet run live |
+| 2 | BigQuery load + dbt star schema | not started |
+| 3 | schedule + quality gates + revision checks | not started |
+| 4 | forecaster + EIA benchmark | not started |
+| 5 | FastAPI + Streamlit + Pages | not started |
+| 6 | results + cost accounting | not started |
+
+## Results
+
+None yet. Every number in this section will be copied from a run manifest and link to
+the GitHub Actions run that produced it. If it was not measured, it is not written here.
+
+## Quickstart
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+pytest && mypy && ruff check src tests             # offline, no API key needed
+
+export EIA_API_KEY=...                              # your own key, never committed
+gridpulse verify-eia-route                          # live contract check
+gridpulse validate-regions                          # registry vs EIA respondents
+gridpulse ingest --start 2026-12-07 --end 2026-12-13 --landing-root landing
+```
+
+In CI the same steps run in [`ingest.yml`](.github/workflows/ingest.yml) (manual
+dispatch), which commits the landing zone to the `landing` branch.
+
+## Landing zone
+
+```
+source=eia930/type=D/respondent=ERCO/date=2026-12-10/data.ndjson.gz
+source=open_meteo_hf/region=ERCO/point=ERCO-houston/date=2026-12-10/data.ndjson.gz
+source=eia930_revisions/detected_date=2026-12-16/run=gh-123-1.ndjson.gz
+_manifests/date=2026-12-16/run=gh-123-1.json
+```
+
+One partition = one key, overwritten on replay. Identical payloads are skipped, so a
+replay is a byte-level no-op; changed payloads are written and every restated hour is
+logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md).
+
+## Repo map
+
+| path | what |
+|---|---|
+| `src/gridpulse/eia.py` | EIA v2 client, offset paging with total sort order |
+| `src/gridpulse/weather.py` | Open-Meteo historical-forecast client |
+| `src/gridpulse/landing.py` | partition keys, deterministic gz NDJSON, revision diff |
+| `src/gridpulse/storage.py` | storage protocol, atomic local store, in-memory store |
+| `src/gridpulse/verify.py` | live route and registry checks |
+| `src/gridpulse/ingest.py` | orchestration + run manifests |
+| `src/gridpulse/regions.json` | 20 balancing authorities, weighted weather points |
+| `docs/` | setup, contracts, decisions, verification log |
+
+## Data and attribution
+
+* Demand data: U.S. Energy Information Administration, Form EIA-930, via the EIA API v2.
+* Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Non-commercial use.
+
+## License
+
+MIT

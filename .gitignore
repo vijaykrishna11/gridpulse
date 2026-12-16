@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+# local landing zone and reports (CI keeps the landing zone on the `landing` branch)
+landing/
+reports/
+mlruns/
+# secrets never live in the repo
+.env
+*.key
+*credentials*.json
