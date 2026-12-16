@@ -1,0 +1,112 @@
+{
+  "finished_at": "2026-12-16T01:29:31Z",
+  "git_sha": "861aa006c2aa9232950806e68d804a446cc8d791",
+  "github_run_url": "https://github.com/vijaykrishna11/gridpulse/actions/runs/49692847747",
+  "gridpulse_version": "0.1.0",
+  "params": {
+    "end": "2026-12-14",
+    "regions": [
+      "CISO",
+      "ERCO",
+      "PJM",
+      "MISO",
+      "NYIS",
+      "ISNE",
+      "SWPP",
+      "BPAT",
+      "FPL",
+      "FPC",
+      "DUK",
+      "SOCO",
+      "TVA",
+      "PACE",
+      "PACW",
+      "AZPS",
+      "SRP",
+      "NEVP",
+      "PSCO",
+      "LDWP"
+    ],
+    "sources": [
+      "eia",
+      "weather"
+    ],
+    "start": "2026-12-08",
+    "types": [
+      "D",
+      "DF"
+    ]
+  },
+  "revisions_object": null,
+  "run_id": "gh-49692847747-1",
+  "sources": {
+    "eia930": {
+      "api_version": "2.1.14",
+      "duplicates_dropped": 0,
+      "expected_rows": 6720,
+      "null_values": 0,
+      "partitions": {
+        "created": 276
+      },
+      "requests": 2,
+      "revisions": {},
+      "rows": 6600,
+      "rows_by_type_respondent": {
+        "D": {
+          "AZPS": 168,
+          "BPAT": 168,
+          "CISO": 168,
+          "DUK": 168,
+          "ERCO": 168,
+          "FPC": 168,
+          "FPL": 168,
+          "ISNE": 168,
+          "LDWP": 168,
+          "MISO": 168,
+          "NEVP": 168,
+          "NYIS": 168,
+          "PACE": 168,
+          "PACW": 168,
+          "PJM": 168,
+          "PSCO": 168,
+          "SOCO": 168,
+          "SRP": 168,
+          "SWPP": 168,
+          "TVA": 168
+        },
+        "DF": {
+          "AZPS": 168,
+          "BPAT": 168,
+          "CISO": 168,
+          "DUK": 168,
+          "ERCO": 168,
+          "FPC": 168,
+          "FPL": 168,
+          "ISNE": 168,
+          "LDWP": 168,
+          "MISO": 168,
+          "NEVP": 168,
+          "NYIS": 168,
+          "PACE": 168,
+          "PACW": 168,
+          "PJM": 168,
+          "PSCO": 48,
+          "SOCO": 168,
+          "SRP": 168,
+          "SWPP": 168,
+          "TVA": 168
+        }
+      }
+    },
+    "open_meteo_hf": {
+      "partitions": {
+        "created": 266
+      },
+      "points": 38,
+      "requests": 38,
+      "revisions": {},
+      "rows": 6384
+    }
+  },
+  "started_at": "2026-12-16T01:27:27Z"
+}
