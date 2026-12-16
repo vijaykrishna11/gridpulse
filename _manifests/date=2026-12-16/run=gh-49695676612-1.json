@@ -1,0 +1,63 @@
+{
+  "finished_at": "2026-12-16T01:48:43Z",
+  "git_sha": "cef2a13c8a14962849712f82e4be582795d47af3",
+  "github_run_url": "https://github.com/vijaykrishna11/gridpulse/actions/runs/49695676612",
+  "gridpulse_version": "0.1.0",
+  "params": {
+    "end": "2026-12-14",
+    "regions": [
+      "CISO",
+      "ERCO",
+      "PJM",
+      "MISO",
+      "NYIS",
+      "ISNE",
+      "SWPP",
+      "BPAT",
+      "FPL",
+      "FPC",
+      "DUK",
+      "SOCO",
+      "TVA",
+      "PACE",
+      "PACW",
+      "AZPS",
+      "SRP",
+      "NEVP",
+      "PSCO",
+      "LDWP"
+    ],
+    "sources": [
+      "weather",
+      "weather_pd1"
+    ],
+    "start": "2026-12-08",
+    "types": [
+      "D",
+      "DF"
+    ]
+  },
+  "revisions_object": null,
+  "run_id": "gh-49695676612-1",
+  "sources": {
+    "open_meteo_hf": {
+      "partitions": {
+        "unchanged": 266
+      },
+      "points": 38,
+      "requests": 38,
+      "revisions": {},
+      "rows": 6384
+    },
+    "open_meteo_pd1": {
+      "partitions": {
+        "created": 266
+      },
+      "points": 38,
+      "requests": 38,
+      "revisions": {},
+      "rows": 6384
+    }
+  },
+  "started_at": "2026-12-16T01:47:42Z"
+}
