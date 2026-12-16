@@ -39,7 +39,7 @@ flowchart LR
 | 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
 | 3 | schedule + quality gates + revision checks | **done**: 3-hourly ingest, freshness gate, day-ahead weather feed verified live |
 | 4 | forecaster + EIA benchmark | **done**: 6.03% MAPE vs EIA's 8.90% over 56 days ([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) |
-| 5 | FastAPI + Streamlit + Pages | code complete; hosting sign-ins pending ([steps](docs/PHASE5_DEPLOY.md)) |
+| 5 | FastAPI + Streamlit + Pages | Pages and API **live**; Streamlit pending ([steps](docs/PHASE5_DEPLOY.md)) |
 | 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
 
 ## Results
@@ -238,6 +238,14 @@ feature and demand scaled by each region's training-window median.
 One public JSON snapshot feeds a static page (GitHub Pages), a FastAPI app
 (`serving/vercel`, Vercel Hobby) and a Streamlit dashboard (`serving/streamlit`). None
 holds a credential. Setup: [Phase 5 deploy](docs/PHASE5_DEPLOY.md).
+
+| surface | address |
+|---|---|
+| static page | https://vijaykrishna11.github.io/gridpulse/ |
+| API | https://gridpulse-iota-liard.vercel.app ([`/health`](https://gridpulse-iota-liard.vercel.app/health), [`/v1/benchmark`](https://gridpulse-iota-liard.vercel.app/v1/benchmark), [`/v1/regions`](https://gridpulse-iota-liard.vercel.app/v1/regions), [`/v1/regions/ERCO`](https://gridpulse-iota-liard.vercel.app/v1/regions/ERCO)) |
+| dashboard | not deployed yet |
+
+The API serves the snapshot from the latest forecast run and caches it for 5 minutes.
 
 ## Landing zone
 
