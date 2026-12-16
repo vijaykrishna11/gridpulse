@@ -31,9 +31,12 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+      # Open-Meteo counts a call over 2 weeks of data as several; 0.5 s between
+      # calls keeps a year-long backfill under its per-minute limit.
+      GRIDPULSE_WEATHER_MIN_INTERVAL_S: "0.5"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
