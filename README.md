@@ -20,13 +20,14 @@ Administration's own published day-ahead forecast for the same hours.
 ```mermaid
 flowchart LR
   EIA[EIA API v2<br/>EIA-930 D + DF] --> ING[gridpulse ingest<br/>retries, rate limit,<br/>contract checks]
-  OM[Open-Meteo<br/>historical forecast] --> ING
+  OM[Open-Meteo<br/>historical forecast +<br/>previous runs, day 1] --> ING
   ING --> LZ[(landing branch<br/>gz NDJSON, Hive partitions<br/>+ revisions + manifests)]
   LZ --> BQ[(BigQuery sandbox<br/>raw, full refresh)]
   BQ --> DBT[dbt star schema<br/>tests + freshness]
-  DBT --> ML[forecaster<br/>MLflow]
+  DBT --> ML[forecaster<br/>MLflow file store]
   ML --> BENCH[benchmark vs EIA DF]
-  DBT --> API[FastAPI] & DASH[Streamlit] & PAGES[GitHub Pages]
+  BENCH --> SNAP[(snapshot.json)]
+  SNAP --> API[FastAPI<br/>Vercel] & DASH[Streamlit] & PAGES[GitHub Pages]
 ```
 
 ## Status
@@ -36,9 +37,9 @@ flowchart LR
 | 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | **done** |
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
 | 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
-| 3 | schedule + quality gates + revision checks | not started |
-| 4 | forecaster + EIA benchmark | not started |
-| 5 | FastAPI + Streamlit + Pages | not started |
+| 3 | schedule + quality gates + revision checks | **done**: 3-hourly ingest, freshness gate, day-ahead weather feed verified live |
+| 4 | forecaster + EIA benchmark | code complete; first run waits on the one-year backfill |
+| 5 | FastAPI + Streamlit + Pages | code complete; hosting sign-ins pending ([steps](docs/PHASE5_DEPLOY.md)) |
 | 6 | results + cost accounting | not started |
 
 ## Results
@@ -102,16 +103,51 @@ no incremental models.
 region-local calendar fields and weight-averaged forecast weather. Quality gates: key
 uniqueness, referential integrity, accepted values, positive demand, no future actuals,
 seed weights summing to 1, plus warn-level checks for large restatements, demand
-spikes and missing weather. Source freshness is reported now and becomes a gate in
-Phase 3.
+spikes, missing weather and any single region lagging more than 24 hours. Source
+freshness is a gate: the run fails when the newest raw row is over 36 hours old.
+
+## Schedule
+
+| workflow | when | does |
+|---|---|---|
+| [`ingest`](.github/workflows/ingest.yml) | every 3 hours at :17 | live contract checks (EIA route, registry, both weather feeds), then ingest today and the two days before, plus tomorrow's EIA forecast and day-ahead weather |
+| [`warehouse`](.github/workflows/warehouse.yml) | after each successful ingest | raw load jobs, `dbt build`, freshness gate |
+| [`forecast`](.github/workflows/forecast.yml) | daily 16:40 UTC | train, benchmark against EIA, forecast ahead, publish the snapshot |
+| [`keepalive`](.github/workflows/keepalive.yml) | monthly | re-enables the schedules (GitHub pauses them after 60 idle days) |
+
+## Forecaster
+
+`gridpulse forecast` trains scikit-learn's `HistGradientBoostingRegressor` on
+`fct_demand_hourly`, one model across all 20 regions with the region as a categorical
+feature and demand scaled by each region's training-window median.
+
+* **Features:** region, local hour, day of week, month, US federal holiday, demand 48,
+  72 and 168 hours earlier, and eight day-ahead weather variables (`d1_*`).
+* **No leakage:** weather comes from Open-Meteo previous runs (`*_previous_day1`, issued
+  about a day ahead), never observations; the shortest demand lag is 48 hours.
+* **Benchmark:** the last 56 full days are held out. GridPulse, EIA's day-ahead forecast
+  and a same-hour-last-week baseline are scored on the identical hours, those with valid
+  demand and a positive EIA forecast. Coverage per region is reported alongside.
+* **Tracking:** each run logs to an MLflow file store kept on the `landing` branch.
+
+## Serving
+
+One public JSON snapshot feeds a static page (GitHub Pages), a FastAPI app
+(`serving/vercel`, Vercel Hobby) and a Streamlit dashboard (`serving/streamlit`). None
+holds a credential. Setup: [Phase 5 deploy](docs/PHASE5_DEPLOY.md).
 
 ## Landing zone
 
 ```
 source=eia930/type=D/respondent=ERCO/date=2026-12-10/data.ndjson.gz
 source=open_meteo_hf/region=ERCO/point=ERCO-houston/date=2026-12-10/data.ndjson.gz
+source=open_meteo_pd1/region=ERCO/point=ERCO-houston/date=2026-12-10/data.ndjson.gz
 source=eia930_revisions/detected_date=2026-12-16/run=gh-123-1.ndjson.gz
 _manifests/date=2026-12-16/run=gh-123-1.json
+_verification/date=2026-12-16/run=gh-123-1/verify-eia-route.json
+_forecast/date=2026-12-16/run=gh-456-1/{metrics.json, live.csv, backtest.csv.gz}
+_mlflow/mlruns/...
+_site/data/snapshot.json
 ```
 
 One partition = one key, overwritten on replay. Identical payloads are skipped, so a
@@ -123,14 +159,19 @@ logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md
 | path | what |
 |---|---|
 | `src/gridpulse/eia.py` | EIA v2 client, offset paging with total sort order |
-| `src/gridpulse/weather.py` | Open-Meteo historical-forecast client |
+| `src/gridpulse/weather.py` | Open-Meteo client, two feeds: historical forecast and previous runs (day 1) |
 | `src/gridpulse/landing.py` | partition keys, deterministic gz NDJSON, revision diff |
 | `src/gridpulse/storage.py` | storage protocol, atomic local store, in-memory store |
 | `src/gridpulse/verify.py` | live route and registry checks |
 | `src/gridpulse/ingest.py` | orchestration + run manifests |
 | `src/gridpulse/regions.json` | 20 balancing authorities, weighted weather points |
 | `src/gridpulse/warehouse.py` | landing zone -> BigQuery raw tables (load jobs, explicit schemas) |
+| `src/gridpulse/forecast.py` | features, model, identical-hours benchmark |
+| `src/gridpulse/forecast_job.py` | fetch from BigQuery, two fits, outputs, MLflow |
+| `src/gridpulse/snapshot.py` | the one JSON every serving surface reads |
 | `dbt/` | staging, intermediate and mart models, data tests |
+| `site/` | static GitHub Pages page |
+| `serving/vercel`, `serving/streamlit` | FastAPI app, Streamlit dashboard |
 | `docs/` | setup, contracts, decisions, verification log |
 
 ## Data and attribution
