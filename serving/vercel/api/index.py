@@ -7,6 +7,7 @@ caches it in memory for a few minutes.
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import time
@@ -14,7 +15,8 @@ import urllib.request
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 # The forecast workflow commits the snapshot to the `landing` branch (always
@@ -98,15 +100,53 @@ def _region(code: str) -> dict[str, Any]:
     raise HTTPException(404, f"unknown region {code!r}")
 
 
-@app.get("/")
-def root() -> dict[str, Any]:
+ENDPOINTS = ["/health", "/v1/benchmark", "/v1/regions", "/v1/regions/{code}"]
+PAGE_URL = "https://vijaykrishna11.github.io/gridpulse/"
+DASHBOARD_URL = "https://vijay-gridpulse.streamlit.app"
+
+
+def _home_html(s: dict[str, Any]) -> str:
+    """A short page for people who open the API address in a browser."""
+    o = s["overall"]
+    esc = html.escape
+    run = esc(str(s["github_run_url"]), quote=True)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GridPulse API</title>
+<style>body{{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}}
+code{{background:#f2f2f2;padding:0 .25rem}}</style></head><body>
+<h1>GridPulse API</h1>
+<p>This address serves GridPulse's results as data for programs. For a readable view,
+open the <a href="{PAGE_URL}">web page</a> or the <a href="{DASHBOARD_URL}">dashboard</a>.</p>
+<p>Latest results: GridPulse's day-ahead forecast was off by
+<b>{float(o["gridpulse_mape"]):.2f}%</b> on average, EIA's own forecast by
+<b>{float(o["eia_mape"]):.2f}%</b>
+(<a href="{run}">source run</a>, generated {esc(str(s["generated_at"]))}).</p>
+<h2>Try it</h2>
+<ul>
+<li><a href="/docs">Interactive docs</a></li>
+<li><a href="/health"><code>/health</code></a></li>
+<li><a href="/v1/benchmark"><code>/v1/benchmark</code></a></li>
+<li><a href="/v1/regions"><code>/v1/regions</code></a></li>
+<li><a href="/v1/regions/ERCO"><code>/v1/regions/ERCO</code></a></li>
+</ul></body></html>"""
+
+
+@app.get("/", response_model=None)
+def root(request: Request) -> Response:
+    """JSON index for programs; a short readable page for browsers."""
     s = snapshot()
-    return {
-        "service": "gridpulse",
-        "generated_at": s["generated_at"],
-        "github_run_url": s["github_run_url"],
-        "endpoints": ["/health", "/v1/benchmark", "/v1/regions", "/v1/regions/{code}"],
-    }
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(_home_html(s))
+    return JSONResponse(
+        {
+            "service": "gridpulse",
+            "generated_at": s["generated_at"],
+            "github_run_url": s["github_run_url"],
+            "endpoints": ENDPOINTS,
+        }
+    )
 
 
 @app.get("/health")

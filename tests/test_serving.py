@@ -84,6 +84,17 @@ def test_api_endpoints(snap: dict[str, Any], monkeypatch: pytest.MonkeyPatch) ->
     assert client.get("/v1/regions/ZZZ").status_code == 404
 
 
+def test_api_root_json_and_html(snap: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    api = _api()
+    monkeypatch.setattr(api, "fetch_snapshot", lambda: snap)
+    client = TestClient(api.app)
+    index = client.get("/", headers={"accept": "application/json"})
+    assert index.json()["endpoints"][0] == "/health"
+    page = client.get("/", headers={"accept": "text/html,application/xhtml+xml"})
+    assert page.headers["content-type"].startswith("text/html")
+    assert "GridPulse API" in page.text and 'href="/docs"' in page.text
+
+
 def test_api_unavailable_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
     api = _api()
 
