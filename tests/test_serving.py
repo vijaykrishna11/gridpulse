@@ -113,3 +113,22 @@ def test_api_keeps_last_good_snapshot(
 def test_site_reads_snapshot_path() -> None:
     html = (ROOT / "site/index.html").read_text()
     assert 'fetch("data/snapshot.json"' in html
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/health",
+        "/api/index?__path=health",
+        "/api/index/health",
+        "/api/index?__path=v1/regions/aaa",
+        "/api/index?__path=",
+    ],
+)
+def test_api_restores_rewritten_path(
+    url: str, snap: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = _api()
+    monkeypatch.setattr(api, "fetch_snapshot", lambda: snap)
+    resp = TestClient(api.app).get(url)
+    assert resp.status_code == 200, resp.text

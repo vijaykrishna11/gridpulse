@@ -12,8 +12,10 @@ import os
 import time
 import urllib.request
 from typing import Any
+from urllib.parse import parse_qsl, urlencode
 
 from fastapi import FastAPI, HTTPException
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 # The forecast workflow commits the snapshot to the `landing` branch (always
 # reachable) and also deploys it to GitHub Pages next to the static page.
@@ -29,6 +31,43 @@ app = FastAPI(
     version="1",
     description="Day-ahead US grid demand forecasts scored against EIA's own forecast.",
 )
+
+FUNCTION_PATH = "/api/index"
+
+
+class RestoreRewrittenPath:
+    """Give the router the path the client asked for.
+
+    vercel.json rewrites every request to the one function at /api/index and passes
+    the original path as ``__path``. Depending on the runtime the function sees
+    either the original path or /api/index, so both cases are handled here.
+    """
+
+    def __init__(self, inner: ASGIApp) -> None:
+        self.inner = inner
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            raw_query = scope.get("query_string", b"").decode("latin-1")
+            query = parse_qsl(raw_query, keep_blank_values=True)
+            wanted = next((v for k, v in query if k == "__path"), None)
+            path = scope["path"]
+            if wanted is not None:
+                path = "/" + wanted.lstrip("/")
+            elif path == FUNCTION_PATH or path.startswith(FUNCTION_PATH + "/"):
+                path = path[len(FUNCTION_PATH) :] or "/"
+            if path != scope["path"] or wanted is not None:
+                rest = [(k, v) for k, v in query if k != "__path"]
+                scope = {
+                    **scope,
+                    "path": path,
+                    "raw_path": path.encode("utf-8"),
+                    "query_string": urlencode(rest).encode("latin-1"),
+                }
+        await self.inner(scope, receive, send)
+
+
+app.add_middleware(RestoreRewrittenPath)
 
 
 def fetch_snapshot() -> dict[str, Any]:
