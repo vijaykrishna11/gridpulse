@@ -21,3 +21,4 @@ mlruns/
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
+site/data/

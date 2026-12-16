@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GridPulse: day-ahead US grid demand vs EIA</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd; --panel: #ffffff;
+    --actual: #1d1d1b; --gp: #2f6fd6; --eia: #d0812b; --good: #2a8a4a; --bad: #b8433b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --fg: #ecebe6; --muted: #9c9b94; --line: #2c2c2a; --panel: #1c1c1b;
+      --actual: #ecebe6; --gp: #6ea2ff; --eia: #f0a35a; --good: #5cc27e; --bad: #ef7d73;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 32px 0 10px; }
+  p.lede { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .k { color: var(--muted); font-size: 13px; }
+  .tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--fg); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .win { color: var(--good); } .loss { color: var(--bad); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
+  a { color: var(--gp); }
+  #err { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>GridPulse</h1>
+  <p class="lede">Day-ahead electricity demand forecasts for 20 US balancing authorities,
+    scored against the U.S. EIA's own day-ahead forecast on the same hours.
+    Every figure comes from the GitHub Actions run linked at the bottom.</p>
+  <p id="err"></p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Region</h2>
+  <div class="panel">
+    <select id="region" aria-label="Region"></select>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="background:var(--actual)"></i>Actual (EIA-930)</span>
+      <span><i style="background:var(--gp)"></i>GridPulse</span>
+      <span><i style="background:var(--eia)"></i>EIA day-ahead</span>
+    </div>
+    <p id="regionNote" class="legend"></p>
+  </div>
+
+  <h2>Holdout accuracy by region</h2>
+  <div class="panel"><table id="table"></table></div>
+
+  <footer id="foot"></footer>
+</main>
+<script>
+const fmt = (x, d = 2) => x == null ? "n/a" : x.toFixed(d);
+const el = (id) => document.getElementById(id);
+
+function tiles(s) {
+  const o = s.overall;
+  const items = [
+    ["GridPulse MAPE", fmt(o.gridpulse_mape) + "%"],
+    ["EIA day-ahead MAPE", fmt(o.eia_mape) + "%"],
+    ["Weekly persistence MAPE", fmt(o.persistence_mape) + "%"],
+    ["Region-hours scored", o.hours_scored.toLocaleString() + " of " + o.hours_in_holdout.toLocaleString()],
+  ];
+  el("tiles").innerHTML = items.map(([k, v]) =>
+    `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+
+function chart(region) {
+  const rows = [...region.recent, ...region.ahead];
+  if (!rows.length) { el("chart").innerHTML = "<p>No data for this region.</p>"; return; }
+  const W = 960, H = 300, L = 56, R = 12, T = 12, B = 28;
+  const t = rows.map(r => Date.parse(r.hour_utc));
+  const vals = rows.flatMap(r => [r.actual_mwh, r.gridpulse_mwh, r.eia_mwh]).filter(v => v != null);
+  const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03;
+  const x = (ms) => L + (ms - t[0]) / (t[t.length - 1] - t[0] || 1) * (W - L - R);
+  const y = (v) => T + (hi - v) / (hi - lo || 1) * (H - T - B);
+  const path = (key, color) => {
+    let d = "", pen = false;
+    rows.forEach((r, i) => {
+      const v = r[key];
+      if (v == null) { pen = false; return; }
+      d += (pen ? "L" : "M") + x(t[i]).toFixed(1) + "," + y(v).toFixed(1);
+      pen = true;
+    });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  };
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4;
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`;
+    grid += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v).toLocaleString()}</text>`;
+  }
+  const days = new Set();
+  rows.forEach((r, i) => { const d = r.hour_utc.slice(0, 10); if (!days.has(d) && r.hour_utc.slice(11, 13) === "00") {
+    days.add(d); grid += `<text x="${x(t[i])}" y="${H - 8}" text-anchor="middle">${d.slice(5)}</text>`; } });
+  const split = region.ahead.length ? x(Date.parse(region.ahead[0].hour_utc)) : null;
+  const marker = split ? `<line x1="${split}" x2="${split}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/>
+    <text x="${split + 4}" y="${T + 10}">ahead</text>` : "";
+  el("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Demand in MWh, ${region.code}">
+    ${grid}${marker}${path("actual_mwh", "var(--actual)")}${path("eia_mwh", "var(--eia)")}${path("gridpulse_mwh", "var(--gp)")}</svg>`;
+  const b = region.benchmark;
+  el("regionNote").textContent = b ? `${region.name}: GridPulse MAPE ${fmt(b.gridpulse_mape)}%, EIA ${fmt(b.eia_mape)}%, `
+    + `coverage ${fmt(b.coverage * 100, 1)}% of holdout hours. Times are UTC; MWh per hour.` : "";
+}
+
+function table(s) {
+  const head = "<tr><th>Region</th><th>GridPulse MAPE %</th><th>EIA MAPE %</th><th>Persistence MAPE %</th><th>Hours scored</th><th>Coverage</th></tr>";
+  const body = s.regions.map(r => {
+    const b = r.benchmark || {};
+    const cls = b.gridpulse_mape != null && b.eia_mape != null ? (b.gridpulse_mape < b.eia_mape ? "win" : "loss") : "";
+    return `<tr><td>${r.code} <span style="color:var(--muted)">${r.name}</span></td>
+      <td class="${cls}">${fmt(b.gridpulse_mape)}</td><td>${fmt(b.eia_mape)}</td><td>${fmt(b.persistence_mape)}</td>
+      <td>${(b.hours_scored ?? 0).toLocaleString()}</td><td>${b.coverage == null ? "n/a" : fmt(b.coverage * 100, 1) + "%"}</td></tr>`;
+  }).join("");
+  el("table").innerHTML = head + body;
+}
+
+fetch("data/snapshot.json", { cache: "no-cache" }).then(r => {
+  if (!r.ok) throw new Error("snapshot not published yet (" + r.status + ")");
+  return r.json();
+}).then(s => {
+  tiles(s); table(s);
+  const sel = el("region");
+  sel.innerHTML = s.regions.map(r => `<option value="${r.code}">${r.code} · ${r.name}</option>`).join("");
+  const show = () => chart(s.regions.find(r => r.code === sel.value));
+  sel.onchange = show; show();
+  el("foot").innerHTML = `Holdout ${s.holdout_start_utc.slice(0, 10)} to ${s.holdout_end_utc.slice(0, 10)} (UTC).
+    Generated ${s.generated_at} by <a href="${s.github_run_url}">this Actions run</a>.
+    ${s.attribution.join(" ")} Source: <a href="https://github.com/vijaykrishna11/gridpulse">github.com/vijaykrishna11/gridpulse</a>.`;
+}).catch(e => { el("err").textContent = e.message; });
+</script>
+</body>
+</html>

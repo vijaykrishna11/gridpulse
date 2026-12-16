@@ -51,6 +51,12 @@ jobs:
           gridpulse forecast --holdout-days "$HOLDOUT" --out-dir reports/forecast \
             --mlflow-uri "file://$PWD/landing/_mlflow/mlruns"
 
+      - name: Build the serving snapshot
+        run: |
+          gridpulse snapshot --forecast-dir reports/forecast --out site/data/snapshot.json
+          mkdir -p landing/_site/data
+          cp site/data/snapshot.json landing/_site/data/snapshot.json
+
       - name: Keep outputs with the data
         run: |
           dest="landing/_forecast/date=$(date -u +%F)/run=gh-${{ github.run_id }}-${{ github.run_attempt }}"
@@ -76,3 +82,23 @@ jobs:
           name: forecast-${{ github.run_id }}
           path: reports/forecast/
           if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+
+  pages:
+    # Publishes site/ (page + snapshot) to GitHub Pages. Needs Settings > Pages >
+    # Source: GitHub Actions, once; until then this job fails without failing the run.
+    needs: forecast
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

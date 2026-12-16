@@ -12,6 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from gridpulse import snapshot
 from gridpulse.config import ConfigError, eia_api_key, float_env
 from gridpulse.eia import EXPECTED_TYPES, EiaClient, EiaContractError
 from gridpulse.http import HttpError, RateLimiter, RequestsHttpClient
@@ -243,6 +244,12 @@ def cmd_forecast(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    doc = snapshot.write(Path(args.forecast_dir), Path(args.out), load_registry())
+    print(f"snapshot: {len(doc['regions'])} regions, generated {doc['generated_at']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gridpulse", description=__doc__)
     p.add_argument("-v", "--verbose", action="store_true")
@@ -289,6 +296,11 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--out-dir", default="reports/forecast")
     f.add_argument("--mlflow-uri", default="", help="e.g. file:./mlruns; empty skips MLflow")
     f.set_defaults(func=cmd_forecast)
+
+    n = sub.add_parser("snapshot", help="build the static JSON every serving surface reads")
+    n.add_argument("--forecast-dir", default="reports/forecast")
+    n.add_argument("--out", default="site/data/snapshot.json")
+    n.set_defaults(func=cmd_snapshot)
 
     s = sub.add_parser("export-seeds", help="write dbt seeds from the region registry")
     s.add_argument("--out", default="dbt/seeds")
