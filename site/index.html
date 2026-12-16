@@ -100,6 +100,8 @@ function chart(region) {
     rows.forEach((r, i) => {
       const v = r[key];
       if (v == null) { pen = false; return; }
+      // Lift the pen across missing hours so a gap is drawn as a gap.
+      if (i > 0 && t[i] - t[i - 1] > 3600e3) pen = false;
       d += (pen ? "L" : "M") + x(t[i]).toFixed(1) + "," + y(v).toFixed(1);
       pen = true;
     });
