@@ -13,6 +13,9 @@ committed next to the data on the `landing` branch under `_verification/`.
 | 2026-12-16 | both checks again; reports committed to `landing/_verification/` (route offers `hourly`, `local-hourly`; type codes `D`, `DF`, `NG`, `TI`; EIA lists 83 respondents) | pass | [run 49693331919](https://github.com/vijaykrishna11/gridpulse/actions/runs/49693331919) |
 | 2026-12-16 | replay idempotency: same 7-day range re-ingested | 276 of 276 EIA and 266 of 266 weather partitions `unchanged`; no data files rewritten | [run 49693331919](https://github.com/vijaykrishna11/gridpulse/actions/runs/49693331919) |
 
+| 2026-12-16 | first `dbt build` on BigQuery | fail: `assert_demand_positive` found 60 PSCO hours reported as 0 MWh | [run 49694193361](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694193361) |
+| 2026-12-16 | `dbt build` after nulling non-positive demand | 45 pass, 2 warn (`warn_nonpositive_reported_demand` 60, `warn_demand_spikes` 1), 0 error; freshness pass | [run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320) |
+
 ## Findings from the first live ingest (2026-12-08 to 2026-12-14 UTC)
 
 Source: manifest `_manifests/date=2026-12-16/run=gh-49692847747-1.json` on the
@@ -24,3 +27,6 @@ Source: manifest `_manifests/date=2026-12-16/run=gh-49692847747-1.json` on the
   nothing published from 2026-12-09T08:00Z to 2026-12-14T07:00Z (120 hours). This is a
   gap in EIA's data, not an ingest failure; the benchmark must score only hours where
   both GridPulse and EIA have a forecast, and report coverage per region.
+* PSCO actual demand (`D`): 60 hours reported as `0` MWh between 2026-12-08T20:00Z
+  and 2026-12-13T07:00Z, overlapping the PSCO forecast gap. Demand cannot be zero for a
+  balancing authority, so these are treated as missing (`demand_status = 'nonpositive'`).

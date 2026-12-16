@@ -33,9 +33,9 @@ flowchart LR
 
 | phase | scope | state |
 |---|---|---|
-| 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | EIA key done; GCP identity setup in progress |
+| 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | **done** |
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
-| 2 | BigQuery load + dbt star schema | **code complete**, not yet run against BigQuery |
+| 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
 | 3 | schedule + quality gates + revision checks | not started |
 | 4 | forecaster + EIA benchmark | not started |
 | 5 | FastAPI + Streamlit + Pages | not started |
@@ -97,7 +97,8 @@ no incremental models.
 | `gridpulse_staging` | `stg_eia930` (QUALIFY dedup), `stg_weather_point`, `stg_eia930_revisions`, `int_weather_region_hourly` |
 | `gridpulse_marts` | `dim_region`, `dim_hour`, `fct_demand_hourly`, `fct_revisions`, `fct_ingest_runs` |
 
-`fct_demand_hourly` (region x UTC hour) carries actual demand, EIA's day-ahead forecast,
+`fct_demand_hourly` (region x UTC hour) carries actual demand (with `demand_status`
+`ok`, `nonpositive` or `missing`), EIA's day-ahead forecast,
 region-local calendar fields and weight-averaged forecast weather. Quality gates: key
 uniqueness, referential integrity, accepted values, positive demand, no future actuals,
 seed weights summing to 1, plus warn-level checks for large restatements, demand
