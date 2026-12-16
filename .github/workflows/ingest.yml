@@ -3,9 +3,11 @@ name: ingest
 # Scheduled every 3 hours over a rolling window (today and the two days before, UTC),
 # so late EIA hours land and restatements show up in the revisions ledger.
 # Manual dispatch backfills any range.
+# GitHub never fired the first schedule (0 scheduled runs in 12 h); changing the
+# cron string re-registers it.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "23 */3 * * *"
   workflow_dispatch:
     inputs:
       start:
