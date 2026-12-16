@@ -70,3 +70,9 @@ to the data in git, so the forecaster sets the opt-out and strips logged artifac
 **D17. One public snapshot serves everything.** The page, the API and the dashboard read
 the same JSON, written once a day by `forecast.yml`. No serving surface holds a credential,
 and all three show the same numbers with the same run link.
+
+**D18. Backfill in chunks of at most three months.** A one-year ingest in one job ran
+past the 60-minute timeout, almost all of it waiting on Open-Meteo. Three-month chunks
+finish in under 10 minutes each and every chunk commits on its own, so a failure loses
+at most one chunk. Chunks run one after another because the `landing-zone` concurrency
+group keeps only one pending run.
