@@ -60,7 +60,7 @@ def test_prepare_lags_respect_gaps() -> None:
     frame = fc.prepare(raw)
     aaa = frame[frame["region_code"] == "AAA"].set_index("hour_utc")
     t = pd.Timestamp("2026-01-05T00:00Z")
-    assert np.isnan(aaa.loc[t, "lag_48"])  # 48 h earlier is Jan 3, dropped
+    assert pd.isna(aaa.at[t, "lag_48"])  # 48 h earlier is Jan 3, dropped
     assert aaa.loc[t, "lag_72"] == pytest.approx(aaa.loc[t - pd.Timedelta(hours=72), "demand_mwh"])
     assert set(fc.FEATURES) <= set(frame.columns)
 
