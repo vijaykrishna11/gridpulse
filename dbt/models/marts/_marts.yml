@@ -5,33 +5,37 @@ models:
     description: The 20 balancing authorities, from the registry seed.
     columns:
       - name: region_code
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
       - name: weather_points
-        tests:
+        data_tests:
           - not_null
   - name: dim_hour
     columns:
       - name: hour_utc
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
   - name: fct_demand_hourly
     description: Region x UTC hour. Actual demand, EIA day-ahead forecast, forecast weather.
-    tests:
+    data_tests:
       - unique_combination: { arguments: { columns: ["region_code", "hour_utc"] } }
     columns:
       - name: region_code
-        tests:
+        data_tests:
           - not_null
           - relationships: { arguments: { to: ref('dim_region'), field: region_code } }
       - name: hour_utc
-        tests:
+        data_tests:
           - not_null
           - relationships: { arguments: { to: ref('dim_hour'), field: hour_utc } }
+      - name: demand_status
+        data_tests:
+          - not_null
+          - accepted_values: { arguments: { values: ["ok", "nonpositive", "missing"] } }
   - name: fct_revisions
     columns:
       - name: revision_kind
-        tests:
+        data_tests:
           - accepted_values: { arguments: { values: ["changed", "added", "removed"] } }
   - name: fct_ingest_runs
     columns:
       - name: run_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
