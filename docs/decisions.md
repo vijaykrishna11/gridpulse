@@ -35,3 +35,38 @@ run instead of being silently dropped. Rows sent must equal rows loaded or the r
 
 **D10. Cost guard.** The dbt profile sets `maximum_bytes_billed` to 1 GB per query, so a
 runaway query errors out instead of consuming the sandbox's 1 TiB monthly allowance.
+
+**D11. Non-positive demand is missing, not data.** A balancing authority's load cannot be
+zero. The first BigQuery build found 60 PSCO hours reported as 0 MWh; `fct_demand_hourly`
+keeps the raw figure in `demand_reported_mwh`, sets `demand_mwh` to null and marks
+`demand_status = 'nonpositive'`. A warn test reports the count on every build.
+
+**D12. Every 3 hours, over a 3-day window.** EIA-930 is hourly data, but each ingest
+commits to the `landing` branch, so hourly runs would grow git history fastest for little
+gain. Every 3 hours over today and the two days before catches late hours and
+restatements. `--ahead-days 1` also pulls EIA's next-day forecast and next-day weather.
+
+**D13. Freshness is a gate.** `dbt source freshness` fails the warehouse run when the
+newest raw row is over 36 hours old (warns after 12). `warn_region_demand_lag` lists any
+single region more than 24 hours behind, which the table-wide check would hide.
+
+**D14. Day-ahead weather, verified.** The historical-forecast endpoint stitches the first
+hours of successive model runs, so its lead time is shorter than a day-ahead forecast.
+Training on it would flatter the model against EIA. The forecaster instead uses Open-Meteo
+previous-runs `*_previous_day1` values (`d1_*` columns), checked live by
+`gridpulse verify-weather-route` before every ingest: all 8 variables, 24 of 24 hours, and
+history back to 2025-12-16 at the first check.
+
+**D15. Fair benchmark.** Demand lags start at 48 hours (EIA's forecast is issued the day
+before, so a 24-hour lag would use later data). Per-region scales come from the training
+window only. GridPulse, EIA and weekly persistence are scored on the identical set of
+hours, and coverage per region is published so EIA gaps stay visible.
+
+**D16. MLflow file store, opted in.** MLflow 3 refuses the file store unless
+`MLFLOW_ALLOW_FILE_STORE=true`. The brief asks for a file store, and plain files sit next
+to the data in git, so the forecaster sets the opt-out and strips logged artifact copies
+(the outputs are stored once under `_forecast/`). A sqlite backend is the migration path.
+
+**D17. One public snapshot serves everything.** The page, the API and the dashboard read
+the same JSON, written once a day by `forecast.yml`. No serving surface holds a credential,
+and all three show the same numbers with the same run link.
