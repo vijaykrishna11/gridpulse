@@ -213,7 +213,7 @@ freshness is a gate: the run fails when the newest raw row is over 36 hours old.
 
 | workflow | when | does |
 |---|---|---|
-| [`ingest`](.github/workflows/ingest.yml) | every 3 hours at :17 | live contract checks (EIA route, registry, both weather feeds), then ingest today and the two days before, plus tomorrow's EIA forecast and day-ahead weather |
+| [`ingest`](.github/workflows/ingest.yml) | every 3 hours at :23 | live contract checks (EIA route, registry, both weather feeds), then ingest today and the two days before, plus tomorrow's EIA forecast and day-ahead weather |
 | [`warehouse`](.github/workflows/warehouse.yml) | after each successful ingest | raw load jobs, `dbt build`, freshness gate |
 | [`forecast`](.github/workflows/forecast.yml) | daily 16:40 UTC | train, benchmark against EIA, forecast ahead, publish the snapshot |
 | [`keepalive`](.github/workflows/keepalive.yml) | monthly | re-enables the schedules (GitHub pauses them after 60 idle days) |
