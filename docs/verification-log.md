@@ -30,3 +30,17 @@ Source: manifest `_manifests/date=2026-12-16/run=gh-49692847747-1.json` on the
 * PSCO actual demand (`D`): 60 hours reported as `0` MWh between 2026-12-08T20:00Z
   and 2026-12-13T07:00Z, overlapping the PSCO forecast gap. Demand cannot be zero for a
   balancing authority, so these are treated as missing (`demand_status = 'nonpositive'`).
+
+## 2026-12-16: one-year backfill, full build, first benchmark
+
+| run | what | result |
+|---|---|---|
+| [49696350417](https://github.com/vijaykrishna11/gridpulse/actions/runs/49696350417) | ingest 2025-12-08..2026-12-07 in one job | cancelled at the 60-minute limit, nothing committed; the warehouse run it triggered was skipped |
+| [49705139897](https://github.com/vijaykrishna11/gridpulse/actions/runs/49705139897) to [49710140312](https://github.com/vijaykrishna11/gridpulse/actions/runs/49710140312) | same year as five chunks | all green; manifests under `_manifests/date=2026-12-16/` |
+| [49711104293](https://github.com/vijaykrishna11/gridpulse/actions/runs/49711104293) | 2026-12-14..16 with `--ahead-days 1` | green; previous-runs weather returned the next day in full (3,648 rows) |
+| [49711919707](https://github.com/vijaykrishna11/gridpulse/actions/runs/49711919707) | dbt build on the full year | PASS 47, WARN 2 (88 non-positive demand hours, 194 spikes), freshness gate passed |
+| [49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608) | forecaster + benchmark, 56-day holdout | GridPulse 6.03%, EIA 8.90%, last week 9.42% MAPE on 26,453 region-hours; EIA better in 11 of 20 regions |
+
+Finding: EIA's own day-ahead forecast is strongly biased in a few regions over the
+holdout (CAISO -2,464 MWh, Duke Energy Florida -1,371 MWh, SPP +2,251 MWh mean error),
+which is where GridPulse's pooled advantage comes from.

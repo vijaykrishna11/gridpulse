@@ -38,14 +38,117 @@ flowchart LR
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
 | 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
 | 3 | schedule + quality gates + revision checks | **done**: 3-hourly ingest, freshness gate, day-ahead weather feed verified live |
-| 4 | forecaster + EIA benchmark | code complete; first run waits on the one-year backfill |
+| 4 | forecaster + EIA benchmark | **done**: 6.03% MAPE vs EIA's 8.90% over 56 days ([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) |
 | 5 | FastAPI + Streamlit + Pages | code complete; hosting sign-ins pending ([steps](docs/PHASE5_DEPLOY.md)) |
-| 6 | results + cost accounting | not started |
+| 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
 
 ## Results
 
 Every number here is copied from a run manifest on the `landing` branch and links to
 the GitHub Actions run that produced it. If it was not measured, it is not written here.
+
+**Day-ahead benchmark, 56-day holdout 2026-10-21 to 2026-12-15 UTC**
+([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608),
+`metrics.json` under `_forecast/date=2026-12-16/` on the `landing` branch)
+
+| forecaster | MAPE % | MAE (MWh) |
+|---|---:|---:|
+| **GridPulse** (gradient boosting) | **6.03** | **740** |
+| EIA's published day-ahead forecast | 8.90 | 873 |
+| same hour last week | 9.42 | n/a |
+
+26,453 of 26,880 region-hours were scored (98.4%): the hours where all three forecasts
+and the actual exist. Trained on 152,141 region-hours from 2025-12-08. GridPulse is
+closer to the actual than EIA on 53.2% of scored hours.
+
+The pooled win is real but narrow, and the per-region table says where it comes from.
+GridPulse beats EIA in **9 of 20 regions**, and those are the regions where EIA's
+published forecast is badly biased (Duke Energy Florida, PSCO, Nevada Power, CAISO,
+SPP). In large, well-forecast regions EIA is better: ERCOT 1.12% vs 3.40%, Southern
+Company 1.21% vs 3.54%, Duke Carolinas 2.09% vs 4.22%. GridPulse also under-forecasts
+on average (bias -420 MWh pooled, -1,553 MWh in ERCOT), which is the first thing to fix.
+
+<details>
+<summary>Per-region MAPE % (lower is better; bold marks the better of GridPulse and EIA)</summary>
+
+| region | GridPulse | EIA day-ahead | last week | hours scored |
+|---|---:|---:|---:|---:|
+| FPC (Duke Energy Florida) | **4.49** | 23.79 | 13.95 | 1,318 of 1,344 |
+| PSCO (Public Service Co. of Colorado) | **5.25** | 21.72 | 7.18 | 1,196 of 1,344 |
+| NEVP (Nevada Power) | **4.53** | 15.89 | 4.78 | 1,310 of 1,344 |
+| SRP (Salt River Project) | **28.76** | 36.65 | 33.77 | 1,344 of 1,344 |
+| CISO (California ISO) | **3.62** | 9.52 | 5.25 | 1,319 of 1,344 |
+| SWPP (Southwest Power Pool) | **2.03** | 7.38 | 4.34 | 1,320 of 1,344 |
+| PACE (PacifiCorp East) | **4.23** | 7.07 | 6.02 | 1,344 of 1,344 |
+| AZPS (Arizona Public Service) | **17.66** | 19.93 | 22.15 | 1,320 of 1,344 |
+| LDWP (Los Angeles Dept. of Water & Power) | **12.08** | 12.99 | 10.75 | 1,343 of 1,344 |
+| ISNE (ISO New England) | 3.26 | **3.21** | 6.21 | 1,344 of 1,344 |
+| NYIS (New York ISO) | 2.77 | **2.58** | 4.51 | 1,298 of 1,344 |
+| MISO (Midcontinent ISO) | 2.57 | **2.35** | 3.91 | 1,344 of 1,344 |
+| PJM (PJM Interconnection) | 3.50 | **3.09** | 4.27 | 1,319 of 1,344 |
+| BPAT (Bonneville Power Administration) | 2.78 | **1.58** | 6.60 | 1,344 of 1,344 |
+| FPL (Florida Power & Light) | 4.37 | **3.09** | 12.93 | 1,321 of 1,344 |
+| PACW (PacifiCorp West) | 3.50 | **2.00** | 8.58 | 1,344 of 1,344 |
+| TVA (Tennessee Valley Authority) | 3.67 | **2.05** | 8.62 | 1,320 of 1,344 |
+| DUK (Duke Energy Carolinas) | 4.22 | **2.09** | 9.30 | 1,318 of 1,344 |
+| ERCO (ERCOT) | 3.40 | **1.12** | 6.65 | 1,344 of 1,344 |
+| SOCO (Southern Company) | 3.54 | **1.21** | 8.25 | 1,343 of 1,344 |
+
+SRP and AZPS are hard for every method, EIA included; their winter demand is small and
+noisy relative to the median. PSCO has the lowest coverage (89.0%). Its gaps include the week of 2026-12-08, when EIA
+reported zero demand and skipped day-ahead hours for it (see the
+[verification log](docs/verification-log.md)).
+</details>
+
+**One-year backfill, 2025-12-08 to 2026-12-16 UTC**
+
+A single one-year ingest hit the 60-minute job limit
+([run 49696350417](https://github.com/vijaykrishna11/gridpulse/actions/runs/49696350417),
+cancelled, nothing committed), so the year went in as one-month and three-month chunks:
+
+| range | run | EIA rows / expected | weather rows (hf + pd1) | job time |
+|---|---|---:|---:|---:|
+| 2025-12-08 to 2026-01-07 | [49705139897](https://github.com/vijaykrishna11/gridpulse/actions/runs/49705139897) | 29,688 / 29,760 | 28,272 + 28,272 | 1 min 43 s |
+| 2026-01-08 to 2026-04-07 | [49705759544](https://github.com/vijaykrishna11/gridpulse/actions/runs/49705759544) | 86,111 / 86,400 | 82,080 + 82,080 | 7 min 50 s |
+| 2026-04-08 to 2026-07-07 | [49707158583](https://github.com/vijaykrishna11/gridpulse/actions/runs/49707158583) | 86,838 / 87,360 | 82,992 + 82,992 | 9 min 40 s |
+| 2026-07-08 to 2026-10-07 | [49708901723](https://github.com/vijaykrishna11/gridpulse/actions/runs/49708901723) | 87,522 / 88,320 | 83,904 + 83,904 | 6 min 10 s |
+| 2026-10-08 to 2026-12-07 | [49710140312](https://github.com/vijaykrishna11/gridpulse/actions/runs/49710140312) | 58,336 / 58,560 | 55,632 + 55,632 | 3 min 26 s |
+| 2026-12-14 to 2026-12-16, plus 1 day ahead | [49711104293](https://github.com/vijaykrishna11/gridpulse/actions/runs/49711104293) | 2,119 / 3,840 | 2,736 + 3,648 | 5 min 49 s |
+
+Expected EIA rows count both types for every hour in the window, so the last row's gap
+is mostly tomorrow's actual demand, which cannot exist yet. The previous-runs feed
+returned the full next day (3,648 = 4 days x 38 points x 24 h), which confirms it
+accepts a future end date. Most request time was Open-Meteo: 988 calls over those six
+runs, and some read timeouts were retried by the client.
+
+**BigQuery build on the full year**
+([run 49711919707](https://github.com/vijaykrishna11/gridpulse/actions/runs/49711919707))
+
+| measure | value |
+|---|---:|
+| raw rows loaded (EIA, weather hf, weather pd1) | 356,262 / 341,088 / 342,000 |
+| `fct_demand_hourly` rows | 179.2k |
+| dbt build: 2 seeds, 9 models, 38 tests | PASS 47, WARN 2, ERROR 0 in 22.45 s |
+| warnings | 88 non-positive reported demand hours (nulled), 194 demand spikes |
+| source freshness gate | pass on both sources |
+| bytes processed by the 9 models | 208.8 MiB |
+
+**Cost accounting, all measured on 2026-12-16 unless marked**
+
+| item | measured | free-tier limit |
+|---|---:|---:|
+| money spent | $0, no payment method on any account | none needed |
+| BigQuery bytes, one full build (models only) | 208.8 MiB ([49711919707](https://github.com/vijaykrishna11/gridpulse/actions/runs/49711919707)) | 1 TiB a month |
+| BigQuery bytes, forecaster query | 17.4 MiB ([49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) | |
+| projected a month at 8 builds + 1 forecast a day (arithmetic, not measured) | about 49 GiB | 1 TiB a month |
+| BigQuery storage | 1.04M raw rows plus marts; size not yet measured | 10 GiB |
+| Actions time, one scheduled-size cycle (ingest + build + forecast) | 5 min 49 s + 3 min 5 s + 1 min 50 s | free on public repos |
+| Actions time, whole first day (37 runs incl. backfill and CI) | 138 min | free on public repos |
+| Open-Meteo calls, backfill day | 988 in the six runs above | under 10,000 a day |
+
+The projection is the one figure here that is not a measurement: 8 x 30 x 208.8 MiB
+plus 30 x 17.4 MiB. It grows with the data, since every build is a full refresh, and it
+will be replaced with the measured monthly total once a month of scheduled runs exists.
 
 **First live ingest, 2026-12-08 to 2026-12-14 UTC, 20 regions**
 ([run 49692847747](https://github.com/vijaykrishna11/gridpulse/actions/runs/49692847747))
