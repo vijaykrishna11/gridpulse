@@ -1,0 +1,126 @@
+{
+  "finished_at": "2026-12-16T02:53:37Z",
+  "git_sha": "fb772165fb9c4dbbcaae1078cc75184a8d32ecb9",
+  "github_run_url": "https://github.com/vijaykrishna11/gridpulse/actions/runs/49705139897",
+  "gridpulse_version": "0.1.0",
+  "params": {
+    "ahead_days": 0,
+    "end": "2026-01-07",
+    "regions": [
+      "CISO",
+      "ERCO",
+      "PJM",
+      "MISO",
+      "NYIS",
+      "ISNE",
+      "SWPP",
+      "BPAT",
+      "FPL",
+      "FPC",
+      "DUK",
+      "SOCO",
+      "TVA",
+      "PACE",
+      "PACW",
+      "AZPS",
+      "SRP",
+      "NEVP",
+      "PSCO",
+      "LDWP"
+    ],
+    "sources": [
+      "eia",
+      "weather",
+      "weather_pd1"
+    ],
+    "start": "2025-12-08",
+    "types": [
+      "D",
+      "DF"
+    ]
+  },
+  "revisions_object": null,
+  "run_id": "gh-49705139897-1",
+  "sources": {
+    "eia930": {
+      "api_version": "2.1.14",
+      "duplicates_dropped": 0,
+      "expected_rows": 29760,
+      "null_values": 0,
+      "partitions": {
+        "created": 1238
+      },
+      "request_seconds": 9.2,
+      "requests": 6,
+      "revisions": {},
+      "rows": 29688,
+      "rows_by_type_respondent": {
+        "D": {
+          "AZPS": 744,
+          "BPAT": 744,
+          "CISO": 744,
+          "DUK": 744,
+          "ERCO": 744,
+          "FPC": 744,
+          "FPL": 744,
+          "ISNE": 744,
+          "LDWP": 744,
+          "MISO": 744,
+          "NEVP": 744,
+          "NYIS": 744,
+          "PACE": 744,
+          "PACW": 744,
+          "PJM": 744,
+          "PSCO": 744,
+          "SOCO": 744,
+          "SRP": 744,
+          "SWPP": 744,
+          "TVA": 744
+        },
+        "DF": {
+          "AZPS": 744,
+          "BPAT": 744,
+          "CISO": 744,
+          "DUK": 744,
+          "ERCO": 744,
+          "FPC": 744,
+          "FPL": 744,
+          "ISNE": 744,
+          "LDWP": 744,
+          "MISO": 744,
+          "NEVP": 744,
+          "NYIS": 744,
+          "PACE": 672,
+          "PACW": 744,
+          "PJM": 744,
+          "PSCO": 744,
+          "SOCO": 744,
+          "SRP": 744,
+          "SWPP": 744,
+          "TVA": 744
+        }
+      }
+    },
+    "open_meteo_hf": {
+      "partitions": {
+        "created": 1178
+      },
+      "points": 38,
+      "request_seconds": 18.6,
+      "requests": 38,
+      "revisions": {},
+      "rows": 28272
+    },
+    "open_meteo_pd1": {
+      "partitions": {
+        "created": 1178
+      },
+      "points": 38,
+      "request_seconds": 41.0,
+      "requests": 38,
+      "revisions": {},
+      "rows": 28272
+    }
+  },
+  "started_at": "2026-12-16T02:52:25Z"
+}
