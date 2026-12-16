@@ -54,6 +54,11 @@ jobs:
           --sources "${{ inputs.sources }}" --regions "${{ inputs.regions }}"
           --landing-root landing
 
+      - name: Keep verification reports with the data they gate
+        run: |
+          dest="landing/_verification/date=$(date -u +%F)/run=gh-${{ github.run_id }}-${{ github.run_attempt }}"
+          mkdir -p "$dest" && cp reports/*.json "$dest"/
+
       - name: Commit landing zone
         working-directory: landing
         run: |
