@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[dev,warehouse]"
+      - run: pip install -e ".[dev,warehouse,forecast]"
       - name: ruff
         run: ruff check src tests && ruff format --check src tests
       - name: mypy --strict

@@ -21,12 +21,21 @@ warehouse = [
   "dbt-core>=1.8,<1.13",
   "dbt-bigquery>=1.8,<1.13",
 ]
+forecast = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scikit-learn>=1.4",
+  "mlflow-skinny>=2.12,<4",
+  "db-dtypes>=1.2",
+  "pyarrow>=15",
+]
 dev = [
   "pytest>=8",
   "pytest-cov>=5",
   "mypy>=1.10",
   "ruff>=0.5",
   "types-requests",
+  "pandas-stubs",
   "pre-commit>=3.7",
 ]
 
@@ -61,3 +70,7 @@ files = ["src", "tests"]
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = "-q --strict-markers"
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "mlflow.*", "google.cloud.*"]
+ignore_missing_imports = true

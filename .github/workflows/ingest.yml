@@ -20,6 +20,9 @@ on:
       regions:
         description: "Comma list of BA codes, or all"
         default: "all"
+      ahead_days:
+        description: "Extra days past end for EIA day-ahead forecast and weather_pd1 (0-2)"
+        default: "0"
 
 permissions:
   contents: write  # pushes landing-zone partitions to the `landing` branch
@@ -56,18 +59,21 @@ jobs:
           IN_END: ${{ inputs.end }}
           IN_SOURCES: ${{ inputs.sources }}
           IN_REGIONS: ${{ inputs.regions }}
+          IN_AHEAD: ${{ inputs.ahead_days }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             start=$(date -u -d '2 days ago' +%F); end=$(date -u +%F)
-            sources=eia,weather,weather_pd1; regions=all
+            sources=eia,weather,weather_pd1; regions=all; ahead=1
           else
             start="$IN_START"; end="$IN_END"; sources="$IN_SOURCES"; regions="$IN_REGIONS"
+            ahead="${IN_AHEAD:-0}"
           fi
+          [[ "$ahead" =~ ^[0-2]$ ]] || { echo "bad ahead_days: $ahead"; exit 2; }
           for v in "$start" "$end"; do
             [[ "$v" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date: $v"; exit 2; }
           done
           [[ "$sources" =~ ^[a-z0-9_,]+$ && "$regions" =~ ^[A-Za-z,]+$ ]] || { echo "bad input"; exit 2; }
-          { echo "start=$start"; echo "end=$end"; echo "sources=$sources"; echo "regions=$regions"; } >> "$GITHUB_OUTPUT"
+          { echo "start=$start"; echo "end=$end"; echo "sources=$sources"; echo "regions=$regions"; echo "ahead=$ahead"; } >> "$GITHUB_OUTPUT"
 
       - name: Verify EIA route contract (rule 4)
         run: gridpulse verify-eia-route --out reports/verify-eia-route.json
@@ -89,6 +95,7 @@ jobs:
           gridpulse ingest
           --start "${{ steps.window.outputs.start }}" --end "${{ steps.window.outputs.end }}"
           --sources "${{ steps.window.outputs.sources }}" --regions "${{ steps.window.outputs.regions }}"
+          --ahead-days "${{ steps.window.outputs.ahead }}"
           --landing-root landing
 
       - name: Keep verification reports with the data they gate

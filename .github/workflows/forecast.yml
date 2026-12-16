@@ -1,0 +1,78 @@
+name: forecast
+
+# Daily: train on BigQuery's fct_demand_hourly, benchmark against EIA's day-ahead
+# forecast on a held-out window, forecast the hours that have no actuals yet, and
+# keep the outputs and the MLflow file store next to the data on `landing`.
+on:
+  schedule:
+    - cron: "40 16 * * *"  # after the 15:17 UTC ingest and its warehouse build
+  workflow_dispatch:
+    inputs:
+      holdout_days:
+        description: "Days held out for the benchmark"
+        default: "56"
+
+permissions:
+  contents: write  # commits outputs to the `landing` branch
+  id-token: write  # Workload Identity Federation
+
+concurrency:
+  group: landing-zone
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: landing
+          path: landing
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install ".[warehouse,forecast]"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Train, benchmark, forecast
+        env:
+          HOLDOUT: ${{ inputs.holdout_days || '56' }}
+        run: |
+          [[ "$HOLDOUT" =~ ^[0-9]+$ ]] || { echo "bad holdout_days"; exit 2; }
+          gridpulse forecast --holdout-days "$HOLDOUT" --out-dir reports/forecast \
+            --mlflow-uri "file://$PWD/landing/_mlflow/mlruns"
+
+      - name: Keep outputs with the data
+        run: |
+          dest="landing/_forecast/date=$(date -u +%F)/run=gh-${{ github.run_id }}-${{ github.run_attempt }}"
+          mkdir -p "$dest"
+          cp reports/forecast/metrics.json reports/forecast/live.csv "$dest"/
+          gzip -n -c reports/forecast/backtest.csv > "$dest/backtest.csv.gz"
+          # The MLflow store keeps params and metrics in git; the CSV copies it
+          # logs as artifacts are already stored above, so drop the duplicates.
+          find landing/_mlflow/mlruns -type d -name artifacts -prune -exec rm -rf {} +
+
+      - name: Commit
+        working-directory: landing
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "forecast run ${{ github.run_id }}"
+          git push origin HEAD:landing
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forecast-${{ github.run_id }}
+          path: reports/forecast/
+          if-no-files-found: ignore

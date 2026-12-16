@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 from collections.abc import Sequence
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from gridpulse.ingest import (
     CountingHttp,
     SourceSummary,
     build_manifest,
+    github_run_url,
     ingest_eia,
     ingest_weather,
     manifest_markdown,
@@ -101,6 +103,9 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         raise SystemExit("--end is before --start")
     if (end - start).days > 366:
         raise SystemExit("range capped at 366 days per run; split backfills")
+    if not 0 <= args.ahead_days <= 2:
+        raise SystemExit("--ahead-days must be 0, 1 or 2")
+    ahead_end = end + timedelta(days=args.ahead_days)
     regions = select_regions(load_registry(), args.regions)
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
     types = [t.strip().upper() for t in args.types.split(",") if t.strip()]
@@ -113,7 +118,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     if "eia" in sources:
         client, counter = _eia_client()
         summary, revs = ingest_eia(
-            client, storage, regions, types, start, end, run_id=run_id, ingested_at=started
+            client, storage, regions, types, start, ahead_end, run_id=run_id, ingested_at=started
         )
         summary.requests = counter.count
         summaries["eia930"] = summary
@@ -127,7 +132,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             storage,
             regions,
             start,
-            end,
+            ahead_end if feed.name == "pd1" else end,
             run_id=run_id,
             ingested_at=started,
         )
@@ -137,6 +142,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     params: dict[str, Any] = {
         "start": start.isoformat(),
         "end": end.isoformat(),
+        "ahead_days": args.ahead_days,
         "sources": sources,
         "types": types,
         "regions": [r.code for r in regions],
@@ -192,6 +198,51 @@ def cmd_load_bq(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_forecast(args: argparse.Namespace) -> int:
+    from gridpulse import forecast_job  # noqa: PLC0415 - optional [forecast] extra
+
+    if args.input:
+        raw = forecast_job.read_csv(args.input)
+        bytes_processed = None
+    else:
+        project = args.project or os.environ.get("GCP_PROJECT_ID", "")
+        if not project:
+            raise ConfigError("GCP project id missing: pass --project or set GCP_PROJECT_ID")
+        raw = forecast_job.fetch_bigquery(project, args.location)
+        bytes_processed = raw.attrs.get("bytes_processed")
+    result = forecast_job.run(raw, args.holdout_days)
+    out_dir = Path(args.out_dir)
+    run_url = github_run_url()
+    run_id = new_run_id()
+    extra: dict[str, Any] = {
+        "run_id": run_id,
+        "github_run_url": run_url,
+        "generated_at": to_iso_z(utcnow()),
+        "input_rows": len(raw),
+        "bigquery_bytes_processed": bytes_processed,
+    }
+    forecast_job.write_outputs(result, out_dir, extra)
+    if args.mlflow_uri:
+        mlflow_run = forecast_job.log_mlflow(result, out_dir, args.mlflow_uri, run_id)
+        log.info("mlflow run %s", mlflow_run)
+    o = result.metrics["benchmark"]["overall"]
+    lines = [
+        "## Day-ahead benchmark (holdout)",
+        "",
+        f"Holdout {result.metrics['holdout_start_utc']} to {result.metrics['holdout_end_utc']}, "
+        f"{o['hours_scored']} of {o['hours_in_holdout']} region-hours scored.",
+        "",
+        "| forecaster | MAPE % |",
+        "|---|---:|",
+        f"| GridPulse | {o['gridpulse_mape']:.2f} |",
+        f"| EIA day-ahead | {o['eia_mape']:.2f} |",
+        f"| persistence (same hour last week) | {o['persistence_mape']:.2f} |",
+    ]
+    print("\n".join(lines))
+    _step_summary("\n".join(lines) + "\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gridpulse", description=__doc__)
     p.add_argument("-v", "--verbose", action="store_true")
@@ -221,8 +272,23 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--sources", default="eia,weather", help="comma list: eia,weather,weather_pd1")
     i.add_argument("--types", default=",".join(EXPECTED_TYPES), help="EIA type codes")
     i.add_argument("--regions", default="all", help="comma list of codes, or 'all'")
+    i.add_argument(
+        "--ahead-days",
+        type=int,
+        default=0,
+        help="extend --end this many days for EIA (day-ahead forecast) and weather_pd1",
+    )
     i.add_argument("--landing-root", default="landing", help="landing zone directory")
     i.set_defaults(func=cmd_ingest)
+
+    f = sub.add_parser("forecast", help="train, benchmark against EIA, forecast ahead")
+    f.add_argument("--input", help="CSV of fct_demand_hourly instead of BigQuery (tests)")
+    f.add_argument("--project", help="defaults to $GCP_PROJECT_ID")
+    f.add_argument("--location", default="US")
+    f.add_argument("--holdout-days", type=int, default=56)
+    f.add_argument("--out-dir", default="reports/forecast")
+    f.add_argument("--mlflow-uri", default="", help="e.g. file:./mlruns; empty skips MLflow")
+    f.set_defaults(func=cmd_forecast)
 
     s = sub.add_parser("export-seeds", help="write dbt seeds from the region registry")
     s.add_argument("--out", default="dbt/seeds")

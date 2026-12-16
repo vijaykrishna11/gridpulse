@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Re-enable scheduled workflows
         run: |
-          for wf in ingest.yml warehouse.yml keepalive.yml; do
+          for wf in ingest.yml warehouse.yml forecast.yml keepalive.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
             echo "enabled $wf" >> "$GITHUB_STEP_SUMMARY"
           done
