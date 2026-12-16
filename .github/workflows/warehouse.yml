@@ -26,30 +26,50 @@ jobs:
       DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     steps:
+      - name: Check GCP secrets exist
+        id: gate
+        env:
+          WIF: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$GCP_PROJECT_ID" ] || [ -z "$WIF" ] || [ -z "$SA" ]; then
+            echo "GCP secrets not set yet (Phase 0); skipping warehouse build." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
         with:
           ref: landing
           path: landing
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.ready == 'true'
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install ".[warehouse]"
+      - if: steps.gate.outputs.ready == 'true'
+        run: pip install ".[warehouse]"
 
       - uses: google-github-actions/auth@v2
+        if: steps.gate.outputs.ready == 'true'
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Load raw tables (full refresh)
+        if: steps.gate.outputs.ready == 'true'
         run: gridpulse load-bq --landing-root landing --out reports/load-bq.json
 
       - name: dbt build (seeds, models, tests in DAG order)
+        if: steps.gate.outputs.ready == 'true'
         working-directory: dbt
         run: dbt build --target ci
 
       - name: dbt source freshness (reported only until Phase 3 schedules ingest)
+        if: steps.gate.outputs.ready == 'true'
         working-directory: dbt
         continue-on-error: true
         run: dbt source freshness --target ci
