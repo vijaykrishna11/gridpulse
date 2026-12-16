@@ -1,0 +1,9 @@
+artifact_location: file:///home/runner/work/gridpulse/gridpulse/landing/_mlflow/mlruns/977568441556817310
+creation_time: 1797392729642
+effective_trace_archival_retention: null
+experiment_id: '977568441556817310'
+last_update_time: 1797392729642
+lifecycle_stage: active
+name: gridpulse-day-ahead
+trace_location: null
+workspace: default
