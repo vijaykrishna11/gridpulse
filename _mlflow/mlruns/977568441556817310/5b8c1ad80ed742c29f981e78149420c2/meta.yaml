@@ -1,0 +1,14 @@
+artifact_uri: file:///home/runner/work/gridpulse/gridpulse/landing/_mlflow/mlruns/977568441556817310/5b8c1ad80ed742c29f981e78149420c2/artifacts
+end_time: 1797540401547
+entry_point_name: ''
+experiment_id: '977568441556817310'
+lifecycle_stage: active
+run_id: 5b8c1ad80ed742c29f981e78149420c2
+run_name: gh-50153505178-1
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1797540401503
+status: 3
+tags: []
+user_id: runner
