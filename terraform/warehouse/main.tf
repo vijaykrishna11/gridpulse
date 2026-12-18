@@ -1,4 +1,7 @@
 locals {
+  # The sandbox sets both table and partition expiry on every dataset it holds.
+  sandbox_expiration_ms = var.default_table_expiration_days * 24 * 60 * 60 * 1000
+
   # dbt's generate_schema_name macro builds the last three as
   # "<target schema>_<custom schema>".
   datasets = toset([
@@ -19,9 +22,10 @@ import {
 resource "google_bigquery_dataset" "this" {
   for_each = local.datasets
 
-  dataset_id                  = each.key
-  location                    = var.location
-  default_table_expiration_ms = var.default_table_expiration_days * 24 * 60 * 60 * 1000
+  dataset_id                      = each.key
+  location                        = var.location
+  default_table_expiration_ms     = local.sandbox_expiration_ms
+  default_partition_expiration_ms = local.sandbox_expiration_ms
 
   # Tables are owned by the load jobs and dbt, never by Terraform.
   delete_contents_on_destroy = false

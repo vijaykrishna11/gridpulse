@@ -10,7 +10,7 @@ variable "location" {
 }
 
 variable "default_table_expiration_days" {
-  description = "The sandbox expires tables after 60 days; the datasets carry that default."
+  description = "The sandbox expires tables and partitions after 60 days; the datasets carry that default."
   type        = number
   default     = 60
 }
