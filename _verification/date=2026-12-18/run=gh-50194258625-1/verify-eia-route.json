@@ -1,0 +1,88 @@
+{
+  "command": "verify-eia-route",
+  "ok": true,
+  "checks": [
+    {
+      "name": "route metadata",
+      "ok": true,
+      "detail": "id='region-data' name='Hourly Demand, Demand Forecast, Generation, and Interchange'"
+    },
+    {
+      "name": "frequency",
+      "ok": true,
+      "detail": "want 'hourly', route offers ['hourly', 'local-hourly']"
+    },
+    {
+      "name": "facet respondent",
+      "ok": true,
+      "detail": "route facets: ['respondent', 'type']"
+    },
+    {
+      "name": "facet type",
+      "ok": true,
+      "detail": "route facets: ['respondent', 'type']"
+    },
+    {
+      "name": "data column",
+      "ok": true,
+      "detail": "route data columns: ['value']"
+    },
+    {
+      "name": "type D",
+      "ok": true,
+      "detail": "name='Demand'"
+    },
+    {
+      "name": "type DF",
+      "ok": true,
+      "detail": "name='Day-ahead demand forecast'"
+    },
+    {
+      "name": "sample rows parse",
+      "ok": true,
+      "detail": "ERCO 2026-12-15: 48 rows D=24, DF=24"
+    },
+    {
+      "name": "sample D hours",
+      "ok": true,
+      "detail": "24 of 24 hourly rows"
+    },
+    {
+      "name": "sample DF hours",
+      "ok": true,
+      "detail": "24 of 24 hourly rows"
+    },
+    {
+      "name": "units",
+      "ok": true,
+      "detail": "want ['megawatthours'], got ['megawatthours']"
+    },
+    {
+      "name": "values numeric and positive",
+      "ok": true,
+      "detail": "48 non-null of 48"
+    }
+  ],
+  "facts": {
+    "frequencies": [
+      "hourly",
+      "local-hourly"
+    ],
+    "facets": [
+      "respondent",
+      "type"
+    ],
+    "data_columns": [
+      "value"
+    ],
+    "type_codes": {
+      "D": "Demand",
+      "NG": "Net generation",
+      "TI": "Total interchange",
+      "DF": "Day-ahead demand forecast"
+    },
+    "sample_units": [
+      "megawatthours"
+    ]
+  }
+}
