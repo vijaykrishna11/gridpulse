@@ -76,3 +76,37 @@ past the 60-minute timeout, almost all of it waiting on Open-Meteo. Three-month 
 finish in under 10 minutes each and every chunk commits on its own, so a failure loses
 at most one chunk. Chunks run one after another because the `landing-zone` concurrency
 group keeps only one pending run.
+
+**D19. Dagster, run inside GitHub Actions, as the orchestrator.** The pipeline is a
+graph of software-defined assets in `src/gridpulse/orchestration/`:
+`source_contracts -> landing_zone -> raw.* -> dbt models -> forecast -> serving_snapshot`.
+Dagster was picked over Airflow for three reasons:
+
+* **$0 with nothing to keep running.** Airflow needs an always-on scheduler, a web
+  server and a metadata database, which means a paid VM or a managed service such as
+  Cloud Composer. Dagster jobs run in-process (`execute_in_process` on a throwaway
+  instance) inside the GitHub Actions runners the pipeline already uses.
+* **dbt fits in natively.** `dagster-dbt` turns every dbt model and seed into an asset
+  and every dbt test into an asset check, so lineage runs from the EIA route check to
+  the published snapshot in one graph.
+* **Data, not tasks.** Assets say what exists (a landing partition, a mart, a snapshot)
+  and what it was built from; Airflow tasks say what ran.
+
+GitHub Actions stays the clock: the three scheduled workflows keep their triggers,
+checkouts, keyless login and git commits, and each one's compute step is now one call,
+`python -m gridpulse.orchestration run <ingest|warehouse|forecast>`. The `pipeline` job
+runs the whole graph end to end for a local run. The Dagster schedules in the code
+mirror the cron strings but are left stopped, so nothing runs twice. The source
+freshness gate is a blocking asset check on `raw_eia930`: when raw data is stale, the
+dbt build is skipped and the run fails, where before it rebuilt and then failed.
+
+**D20. Terraform imports what Phase 0 made by hand, and CI only plans.** `terraform/`
+has two roots. `warehouse/` holds the four BigQuery datasets; CI plans it on every
+change with the pipeline's own keyless identity and fails unless the plan only
+imports. `identity/` holds the APIs, the CI service account, its two roles and the
+GitHub identity pool; CI only validates it, because the CI account can read datasets
+but not IAM, and that is deliberate. There is no `terraform apply` in any workflow.
+State is local and no storage bucket is managed, because a Cloud Storage bucket needs
+billing (D1, D2); importing on every plan makes local state safe to throw away, and
+`prevent_destroy` keeps a dataset from ever being planned for deletion. Tables stay
+out of Terraform because load jobs and dbt replace them on every run.

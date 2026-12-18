@@ -22,3 +22,10 @@ dbt/target/
 dbt/dbt_packages/
 dbt/logs/
 site/data/
+
+# Terraform: local working dirs and state never go in git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log

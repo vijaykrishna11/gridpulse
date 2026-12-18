@@ -51,7 +51,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - if: steps.gate.outputs.ready == 'true'
-        run: pip install ".[warehouse]"
+        run: pip install ".[warehouse,orchestrate]"
 
       - uses: google-github-actions/auth@v2
         if: steps.gate.outputs.ready == 'true'
@@ -59,21 +59,13 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-      - name: Load raw tables (full refresh)
+      # Dagster warehouse job: raw load jobs (one asset per raw table), then every
+      # dbt seed, model and test as assets and asset checks in DAG order. The
+      # blocking freshness check on raw_eia930 fails the run when the newest raw
+      # row is older than 36 hours, so a stalled ingest cannot pass as green.
+      - name: Dagster warehouse job (load, dbt build, freshness gate)
         if: steps.gate.outputs.ready == 'true'
-        run: gridpulse load-bq --landing-root landing --out reports/load-bq.json
-
-      - name: dbt build (seeds, models, tests in DAG order)
-        if: steps.gate.outputs.ready == 'true'
-        working-directory: dbt
-        run: dbt build --target ci
-
-      # Gate: fails the run when the newest raw row is older than 36 hours
-      # (warns after 12), so a stalled ingest cannot pass as a green build.
-      - name: dbt source freshness (gate)
-        if: steps.gate.outputs.ready == 'true'
-        working-directory: dbt
-        run: dbt source freshness --target ci
+        run: python -m gridpulse.orchestration run warehouse --landing-root landing --reports-dir reports
 
       - uses: actions/upload-artifact@v4
         if: always()

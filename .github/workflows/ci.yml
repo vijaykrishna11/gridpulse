@@ -24,12 +24,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[dev,warehouse,forecast,serve]"
+      - run: pip install -e ".[dev,warehouse,forecast,serve,orchestrate]"
       - name: ruff
         run: ruff check src tests serving && ruff format --check src tests serving
       - name: mypy --strict
         run: mypy
       - name: pytest (no network)
+        env:
+          GCP_PROJECT_ID: ci-parse-only
+          DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
         run: pytest --cov=gridpulse --cov-report=term-missing
 
   dbt-parse:

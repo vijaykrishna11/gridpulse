@@ -45,6 +45,13 @@ That headline needs two honest caveats:
 **Where to see it.** A public web page, a data API and a dashboard, below. They show the
 latest daily run, so their numbers can differ slightly from the run quoted above.
 
+**What runs it.** Each step (check the data sources, collect, load, build, forecast,
+publish) is a block in [Dagster](https://dagster.io), an orchestrator that knows which
+block feeds which, so a failed check stops everything after it. GitHub Actions starts
+those jobs on a timer. The Google Cloud setup (the BigQuery datasets and the keyless
+login) is written down as [Terraform](terraform/README.md) code, which CI checks
+against the live project without changing anything.
+
 **What it cost.** Nothing. No service in it has a payment card on file.
 
 ## Live
@@ -81,6 +88,15 @@ flowchart LR
   SNAP --> API[FastAPI<br/>Vercel] & DASH[Streamlit] & PAGES[GitHub Pages]
 ```
 
+Every box from the contract checks to `snapshot.json` is a Dagster asset; dbt models
+and tests show up as assets and asset checks. To see the graph:
+
+```bash
+pip install -e ".[warehouse,orchestrate]"
+python -m gridpulse.orchestration list               # jobs and asset lineage
+dagster dev -m gridpulse.orchestration.definitions   # the same graph in Dagster's UI
+```
+
 ## Status
 
 | phase | scope | state |
@@ -88,10 +104,11 @@ flowchart LR
 | 0 | BigQuery sandbox, EIA key, Workload Identity Federation ([setup](docs/PHASE0_SETUP.md)) | **done** |
 | 1 | ingest clients, landing zone, registry, CLI, offline tests, CI | **done**, verified live |
 | 2 | BigQuery load + dbt star schema | **done**, first build green ([run 49694780320](https://github.com/vijaykrishna11/gridpulse/actions/runs/49694780320)) |
-| 3 | schedule + quality gates + revision checks | **done**: freshness gate, day-ahead weather feed verified live; GitHub has not yet started the 3-hourly schedule, so runs are started by hand for now |
+| 3 | schedule + quality gates + revision checks | **done**: freshness gate, day-ahead weather feed verified live; the 3-hourly schedule runs on its own ([run 49953945800](https://github.com/vijaykrishna11/gridpulse/actions/runs/49953945800)) |
 | 4 | forecaster + EIA benchmark | **done**: 6.03% MAPE vs EIA's 8.90% over 56 days ([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) |
 | 5 | FastAPI + Streamlit + Pages | **live**: page, API and dashboard (addresses above) |
 | 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
+| 7 | Dagster orchestration + Terraform | **in progress**: CI runs added in this change; first live Dagster runs linked here once they finish |
 
 ## Results
 
@@ -262,12 +279,15 @@ freshness is a gate: the run fails when the newest raw row is over 36 hours old.
 
 ## Schedule
 
-| workflow | when | does |
-|---|---|---|
-| [`ingest`](.github/workflows/ingest.yml) | every 3 hours at :23 | live contract checks (EIA route, registry, both weather feeds), then ingest today and the two days before, plus tomorrow's EIA forecast and day-ahead weather |
-| [`warehouse`](.github/workflows/warehouse.yml) | after each successful ingest | raw load jobs, `dbt build`, freshness gate |
-| [`forecast`](.github/workflows/forecast.yml) | daily 16:40 UTC | train, benchmark against EIA, forecast ahead, publish the snapshot |
-| [`keepalive`](.github/workflows/keepalive.yml) | monthly | re-enables the schedules (GitHub pauses them after 60 idle days) |
+GitHub Actions is the clock; each scheduled workflow runs one Dagster job.
+
+| workflow | when | Dagster job | does |
+|---|---|---|---|
+| [`ingest`](.github/workflows/ingest.yml) | every 3 hours at :23 | `ingest` | live contract checks (EIA route, registry, both weather feeds), then ingest today and the two days before, plus tomorrow's EIA forecast and day-ahead weather |
+| [`warehouse`](.github/workflows/warehouse.yml) | after each successful ingest | `warehouse` | raw load jobs, `dbt build`, freshness gate |
+| [`forecast`](.github/workflows/forecast.yml) | daily 16:40 UTC | `forecast` | train, benchmark against EIA, forecast ahead, publish the snapshot |
+| [`keepalive`](.github/workflows/keepalive.yml) | monthly | none | re-enables the schedules (GitHub pauses them after 60 idle days) |
+| [`terraform`](.github/workflows/terraform.yml) | on changes to `terraform/` | none | `fmt`, `validate`, and a read-only `plan` that must only import; never applies |
 
 ## Forecaster
 
@@ -325,13 +345,15 @@ logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md
 | `src/gridpulse/landing.py` | partition keys, deterministic gz NDJSON, revision diff |
 | `src/gridpulse/storage.py` | storage protocol, atomic local store, in-memory store |
 | `src/gridpulse/verify.py` | live route and registry checks |
-| `src/gridpulse/ingest.py` | orchestration + run manifests |
+| `src/gridpulse/ingest.py` | one ingest run: fetch, write partitions, run manifests |
 | `src/gridpulse/regions.json` | 20 balancing authorities, weighted weather points |
 | `src/gridpulse/warehouse.py` | landing zone -> BigQuery raw tables (load jobs, explicit schemas) |
 | `src/gridpulse/forecast.py` | features, model, identical-hours benchmark |
 | `src/gridpulse/forecast_job.py` | fetch from BigQuery, two fits, outputs, MLflow |
 | `src/gridpulse/snapshot.py` | the one JSON every serving surface reads |
+| `src/gridpulse/orchestration/` | Dagster assets, jobs and the `run` entry point the workflows call |
 | `dbt/` | staging, intermediate and mart models, data tests |
+| `terraform/` | BigQuery datasets and the keyless CI identity, imported from what exists |
 | `site/` | static GitHub Pages page |
 | `serving/vercel`, `serving/streamlit` | FastAPI app, Streamlit dashboard |
 | `docs/` | setup, contracts, decisions, verification log |

@@ -1,0 +1,86 @@
+name: terraform
+
+# Checks the Terraform in terraform/ and plans the warehouse root against the
+# live project. It never applies: there is no `terraform apply` anywhere in CI.
+# The plan must import the existing datasets and change nothing, or the job fails.
+on:
+  push:
+    branches: [main]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  pull_request:
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: "1"
+  CHECKPOINT_DISABLE: "1"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        root: [warehouse, identity]
+    defaults:
+      run:
+        working-directory: terraform/${{ matrix.root }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - run: terraform fmt -check -diff
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate
+
+  plan-warehouse:
+    # The identity root is not planned here: the CI service account can read
+    # BigQuery datasets but not IAM, by design. Planning it needs the owner.
+    needs: validate
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write  # keyless login, same identity as the pipeline
+    defaults:
+      run:
+        working-directory: terraform/warehouse
+    env:
+      TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - run: terraform init -input=false -lockfile=readonly
+      - name: terraform plan (read-only)
+        run: terraform plan -input=false -lock=false -no-color -out=tfplan
+      - name: Plan imports only and changes nothing
+        run: |
+          terraform show -json tfplan > plan.json
+          imports=$(jq '[.resource_changes[] | select(.change.importing != null)] | length' plan.json)
+          changes=$(jq -c '[.resource_changes[] | select(.change.actions != ["no-op"]) | {address, actions: .change.actions}]' plan.json)
+          {
+            echo "## Terraform plan: warehouse"
+            echo ""
+            echo "$imports existing datasets imported; resources that would change: $changes"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$changes" != "[]" ]; then
+            terraform show -no-color tfplan
+            echo "The plan would change live resources: $changes"
+            exit 1
+          fi

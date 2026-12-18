@@ -42,6 +42,9 @@ jobs:
       # Open-Meteo counts a call over 2 weeks of data as several; 0.5 s between
       # calls keeps a year-long backfill under its per-minute limit.
       GRIDPULSE_WEATHER_MIN_INTERVAL_S: "0.5"
+      # dbt parse only (no warehouse login here); Dagster reads the manifest.
+      GCP_PROJECT_ID: parse-only
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -52,7 +55,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install .
+      - run: pip install ".[warehouse,orchestrate]"
 
       - name: Resolve window
         id: window
@@ -77,28 +80,16 @@ jobs:
           [[ "$sources" =~ ^[a-z0-9_,]+$ && "$regions" =~ ^[A-Za-z,]+$ ]] || { echo "bad input"; exit 2; }
           { echo "start=$start"; echo "end=$end"; echo "sources=$sources"; echo "regions=$regions"; echo "ahead=$ahead"; } >> "$GITHUB_OUTPUT"
 
-      - name: Verify EIA route contract (rule 4)
-        run: gridpulse verify-eia-route --out reports/verify-eia-route.json
-      - name: Validate region registry against EIA (rule 4)
-        run: gridpulse validate-regions --out reports/validate-regions.json
-
-      - name: Verify Open-Meteo feeds (variables present, 24 of 24 hours)
-        env:
-          SOURCES: ${{ steps.window.outputs.sources }}
-        run: |
-          feeds=$(echo "$SOURCES" | tr ',' '\n' | { grep -E '^weather' || true; } | paste -sd, -)
-          if [ -n "$feeds" ]; then
-            gridpulse verify-weather-route --feeds "$feeds" --history-days 365 \
-              --out reports/verify-weather-route.json
-          fi
-
-      - name: Ingest
+      # One Dagster job runs the checks and the ingest as two assets:
+      # source_contracts (EIA route, region registry, weather feeds; rule 4) and
+      # landing_zone, which only runs once the contracts hold.
+      - name: Dagster ingest job (contracts, then ingest)
         run: >
-          gridpulse ingest
+          python -m gridpulse.orchestration run ingest
           --start "${{ steps.window.outputs.start }}" --end "${{ steps.window.outputs.end }}"
           --sources "${{ steps.window.outputs.sources }}" --regions "${{ steps.window.outputs.regions }}"
           --ahead-days "${{ steps.window.outputs.ahead }}"
-          --landing-root landing
+          --landing-root landing --reports-dir reports
 
       - name: Keep verification reports with the data they gate
         run: |
