@@ -97,7 +97,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{event.event_type_value}: {event.step_key}")
     checks = result.get_asset_check_evaluations()
     for ev in checks:
-        state = "passed" if ev.passed else "FAILED"
+        warn_only = ev.severity.value != "ERROR"
+        state = "passed" if ev.passed else ("WARN" if warn_only else "FAILED")
         print(f"check {ev.asset_key.to_user_string()}:{ev.check_name} {state}")
     ok = result.success and all(ev.passed for ev in checks if ev.severity.value == "ERROR")
     _summary(args.job, result, checks, ok)
@@ -113,7 +114,8 @@ def _summary(job: str, result: Any, checks: Sequence[Any], ok: bool) -> None:
         f"## Dagster `{job}` job: {'success' if ok else 'failed'}",
         "",
         f"{len(mats)} assets materialized, "
-        f"{sum(c.passed for c in checks)} of {len(checks)} asset checks passed.",
+        f"{sum(c.passed for c in checks)} of {len(checks)} asset checks passed"
+        f" ({sum(not c.passed and c.severity.value != 'ERROR' for c in checks)} warn-level).",
         "",
     ]
     with Path(path).open("a", encoding="utf-8") as fh:

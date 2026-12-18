@@ -108,7 +108,7 @@ dagster dev -m gridpulse.orchestration.definitions   # the same graph in Dagster
 | 4 | forecaster + EIA benchmark | **done**: 6.03% MAPE vs EIA's 8.90% over 56 days ([run 49712401608](https://github.com/vijaykrishna11/gridpulse/actions/runs/49712401608)) |
 | 5 | FastAPI + Streamlit + Pages | **live**: page, API and dashboard (addresses above) |
 | 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
-| 7 | Dagster orchestration + Terraform | **in progress**: CI runs added in this change; first live Dagster runs linked here once they finish |
+| 7 | Dagster orchestration + Terraform | **done**: the scheduled workflows run Dagster jobs, first live runs green: [ingest 50194258625](https://github.com/vijaykrishna11/gridpulse/actions/runs/50194258625), [warehouse 50195280728](https://github.com/vijaykrishna11/gridpulse/actions/runs/50195280728) (33 of 36 asset checks passed; the other 3 are warning-level), [forecast 50195750514](https://github.com/vijaykrishna11/gridpulse/actions/runs/50195750514). Terraform plan imports the 4 datasets and changes nothing ([run 50194237054](https://github.com/vijaykrishna11/gridpulse/actions/runs/50194237054)); nothing has been applied |
 
 ## Results
 
