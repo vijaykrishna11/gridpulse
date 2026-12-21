@@ -109,6 +109,7 @@ dagster dev -m gridpulse.orchestration.definitions   # the same graph in Dagster
 | 5 | FastAPI + Streamlit + Pages | **live**: page, API and dashboard (addresses above) |
 | 6 | results + cost accounting | **done**, below; monthly totals added after a month of scheduled runs |
 | 7 | Dagster orchestration + Terraform | **done**: the scheduled workflows run Dagster jobs, first live runs green: [ingest 50194258625](https://github.com/vijaykrishna11/gridpulse/actions/runs/50194258625), [warehouse 50195280728](https://github.com/vijaykrishna11/gridpulse/actions/runs/50195280728) (33 of 36 asset checks passed; the other 3 are warning-level), [forecast 50195750514](https://github.com/vijaykrishna11/gridpulse/actions/runs/50195750514). Terraform plan imports the 4 datasets and changes nothing ([run 50194237054](https://github.com/vijaykrishna11/gridpulse/actions/runs/50194237054)); nothing has been applied |
+| 8 | Airflow DAG on Kubernetes (kind) | **done**: the whole pipeline as an Airflow 3.2 DAG, one pod per step, on a local kind cluster; first full run on kind in CI: all 9 tasks succeeded ([run 50901706991](https://github.com/vijaykrishna11/gridpulse/actions/runs/50901706991)) |
 
 ## Results
 
@@ -288,6 +289,26 @@ GitHub Actions is the clock; each scheduled workflow runs one Dagster job.
 | [`forecast`](.github/workflows/forecast.yml) | daily 16:40 UTC | `forecast` | train, benchmark against EIA, forecast ahead, publish the snapshot |
 | [`keepalive`](.github/workflows/keepalive.yml) | monthly | none | re-enables the schedules (GitHub pauses them after 60 idle days) |
 | [`terraform`](.github/workflows/terraform.yml) | on changes to `terraform/` | none | `fmt`, `validate`, and a read-only `plan` that must only import; never applies |
+| [`airflow-kind`](.github/workflows/airflow-kind.yml) | weekly, and on changes to `airflow/` | none (Airflow) | builds a kind cluster on the runner, installs Airflow with Helm, runs the DAG end to end |
+
+## Airflow on Kubernetes (kind)
+
+The same pipeline also runs as an Apache Airflow DAG on a local Kubernetes cluster,
+for a self-hosted setup: `sync_landing -> source_contracts -> ingest -> load_bq ->
+raw_freshness -> dbt_build -> forecast -> snapshot`, each step its own pod running the
+same `gridpulse` and `dbt` commands as the Dagster assets. Airflow 3.2 is installed with
+the official Helm chart on [kind](https://kind.sigs.k8s.io/) (Kubernetes in Docker),
+free on a laptop. CI builds the cluster and runs the DAG end to end
+([run 50901706991](https://github.com/vijaykrishna11/gridpulse/actions/runs/50901706991): all 9 tasks succeeded, the DAG run took about 4 minutes).
+
+```bash
+python scripts/airflow_kind.py up        # kind cluster, images, postgres, Airflow via Helm
+python scripts/airflow_kind.py secrets   # EIA key, GCP project, gcloud credentials
+python scripts/airflow_kind.py run       # trigger the DAG and wait
+python scripts/airflow_kind.py ui        # Airflow UI on http://localhost:8080
+```
+
+Windows steps (Docker Desktop, winget) and design notes: [docs/AIRFLOW_KIND.md](docs/AIRFLOW_KIND.md).
 
 ## Forecaster
 
@@ -353,6 +374,8 @@ logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md
 | `src/gridpulse/snapshot.py` | the one JSON every serving surface reads |
 | `src/gridpulse/orchestration/` | Dagster assets, jobs and the `run` entry point the workflows call |
 | `dbt/` | staging, intermediate and mart models, data tests |
+| `airflow/` | Airflow DAG, task and Airflow images, Helm values, kind config |
+| `scripts/airflow_kind.py` | sets up and runs the kind cluster (Windows, macOS, Linux, CI) |
 | `terraform/` | BigQuery datasets and the keyless CI identity, imported from what exists |
 | `site/` | static GitHub Pages page |
 | `serving/vercel`, `serving/streamlit` | FastAPI app, Streamlit dashboard |

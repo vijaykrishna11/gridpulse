@@ -33,7 +33,8 @@ branch and the published snapshot. The DAG has no schedule unless you set one.
    ```
 
    You also need Python 3.11 or newer and a clone of this repository.
-2. Start the cluster and Airflow (first run builds two images, about 10 to 20 minutes):
+2. Start the cluster and Airflow. The first run builds two images; on a GitHub runner
+   the whole step takes under five minutes, and a laptop is usually slower:
 
    ```powershell
    python scripts/airflow_kind.py up

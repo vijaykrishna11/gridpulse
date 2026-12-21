@@ -110,3 +110,21 @@ State is local and no storage bucket is managed, because a Cloud Storage bucket 
 billing (D1, D2); importing on every plan makes local state safe to throw away, and
 `prevent_destroy` keeps a dataset from ever being planned for deletion. Tables stay
 out of Terraform because load jobs and dbt replace them on every run.
+
+**D21. Airflow runs the same pipeline on Kubernetes, beside Dagster, not instead of it.**
+D19 still holds for production: an always-on Airflow costs money, so the scheduled
+GitHub Actions keep running Dagster in-process. Airflow is the self-hosted path for a
+machine that can stay on, and it runs on kind so it costs nothing. Choices:
+`KubernetesPodOperator` for every step, so each step is a pod with the task image and
+the scheduler only orchestrates; `LocalExecutor`, because with pod-per-step there is
+nothing for Celery or Kubernetes workers to add; the official Helm chart with a plain
+Postgres Deployment instead of its Bitnami subchart; the DAG baked into the Airflow
+image instead of git-sync. The pods share one volume with a checkout of the public
+`landing` branch and push nothing back, so Actions stays the only writer of the
+landing zone and the published snapshot; BigQuery loads are full refreshes, so a run
+on the cluster leaves the warehouse as valid as a scheduled run does. The cluster
+keeps its own MLflow store, because the one on `landing` records artifact paths on the
+GitHub runners. The DAG has no schedule unless `GRIDPULSE_AIRFLOW_SCHEDULE` is set, so
+nothing runs twice by default. CI proves the path on a real kind cluster weekly and on
+every change to `airflow/`, sharing the `warehouse` concurrency group so it never loads
+BigQuery at the same time as a warehouse build.
