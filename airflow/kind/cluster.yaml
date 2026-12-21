@@ -1,0 +1,7 @@
+# One-node kind cluster for GridPulse on Airflow. Free and local: runs in Docker
+# (Docker Desktop on Windows/macOS). Created by scripts/airflow_kind.py up.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gridpulse
+nodes:
+  - role: control-plane

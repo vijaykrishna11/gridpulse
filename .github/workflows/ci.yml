@@ -26,7 +26,7 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev,warehouse,forecast,serve,orchestrate]"
       - name: ruff
-        run: ruff check src tests serving && ruff format --check src tests serving
+        run: ruff check src tests serving airflow/dags scripts && ruff format --check src tests serving airflow/dags scripts
       - name: mypy --strict
         run: mypy
       - name: pytest (no network)
@@ -53,6 +53,23 @@ jobs:
       - name: dbt parse (no warehouse connection)
         working-directory: dbt
         run: dbt parse --target ci
+
+  airflow-dag:
+    # The Airflow DAG imports on the Airflow version the kind cluster runs.
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: "3.2.2"
+      AIRFLOW_HOME: ${{ runner.temp }}/airflow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: >
+          pip install "apache-airflow[cncf.kubernetes]==${AIRFLOW_VERSION}" pytest
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
+      - run: pip install --no-deps -e .
+      - run: pytest tests/test_airflow_dag.py -o addopts="-q"
 
   secrets-scan:
     runs-on: ubuntu-latest

@@ -81,5 +81,5 @@ pythonpath = ["tests"]
 addopts = "-q --strict-markers"
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "mlflow.*", "google.cloud.*", "streamlit.*"]
+module = ["sklearn.*", "mlflow.*", "google.cloud.*", "streamlit.*", "airflow.*", "kubernetes.*"]
 ignore_missing_imports = true

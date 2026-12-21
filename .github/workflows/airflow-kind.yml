@@ -1,0 +1,92 @@
+name: airflow-kind
+
+# Runs the GridPulse Airflow DAG end to end on a throwaway kind (Kubernetes in
+# Docker) cluster, with the same script a laptop uses: scripts/airflow_kind.py.
+# Each DAG step is its own pod. Results stay in the cluster; GitHub Actions remains
+# the production writer of the landing branch and the published snapshot.
+on:
+  workflow_dispatch:
+    inputs:
+      warehouse:
+        description: "Also run BigQuery load, dbt, forecast (needs the GCP secrets)"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - airflow/**
+      - scripts/airflow_kind.py
+      - .github/workflows/airflow-kind.yml
+  schedule:
+    - cron: "5 7 * * 1"  # weekly proof that the Kubernetes path still works
+
+permissions:
+  contents: read
+  id-token: write  # Workload Identity Federation for the BigQuery steps
+
+concurrency:
+  group: warehouse  # never overlaps a warehouse build writing the same tables
+  cancel-in-progress: false
+
+jobs:
+  dag-on-kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        id: gate
+        env:
+          EIA: ${{ secrets.EIA_API_KEY }}
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          WIF: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          WANT: ${{ github.event_name != 'workflow_dispatch' || inputs.warehouse }}
+        run: |
+          [ -n "$EIA" ] || { echo "EIA_API_KEY missing"; exit 1; }
+          if [ "$WANT" = "true" ] && [ -n "$PROJECT" ] && [ -n "$WIF" ] && [ -n "$SA" ]; then
+            echo "warehouse=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "warehouse=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - uses: azure/setup-helm@v4
+
+      - name: Cluster, images, postgres and Airflow (Helm)
+        run: python scripts/airflow_kind.py up
+
+      - uses: google-github-actions/auth@v2
+        if: steps.gate.outputs.warehouse == 'true'
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: Kubernetes Secrets (from repository secrets, never from code)
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: python scripts/airflow_kind.py secrets
+
+      - name: Trigger the DAG and wait
+        run: >
+          python scripts/airflow_kind.py run --timeout-min 75 --logs-dir airflow-logs
+          ${{ steps.gate.outputs.warehouse != 'true' && '--no-warehouse' || '' }}
+
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n airflow get pods -o wide || true
+          kubectl -n airflow get events --sort-by=.lastTimestamp | tail -40 || true
+          for c in scheduler dag-processor api-server; do
+            kubectl -n airflow logs -l component=$c --all-containers --tail=80 || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: airflow-task-logs-${{ github.run_id }}
+          path: airflow-logs/
+          if-no-files-found: ignore

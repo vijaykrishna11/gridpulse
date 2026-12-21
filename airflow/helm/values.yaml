@@ -1,0 +1,47 @@
+# Values for the official Apache Airflow Helm chart (1.22.0) on kind.
+# LocalExecutor: the scheduler runs each task, and each GridPulse task is a
+# KubernetesPodOperator, so the real work happens in its own pod.
+executor: LocalExecutor
+
+images:
+  airflow:
+    repository: gridpulse-airflow
+    tag: local
+    pullPolicy: IfNotPresent
+
+# Our own postgres (airflow/k8s/base.yaml); the Secret holds the connection URI.
+postgresql:
+  enabled: false
+data:
+  metadataSecretName: gridpulse-airflow-metadata
+
+redis:
+  enabled: false
+statsd:
+  enabled: false
+triggerer:
+  enabled: false  # no deferrable tasks
+pgbouncer:
+  enabled: false
+
+# Helm hooks deadlock with `helm install --wait`; run the migration as a plain Job.
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+# The local UI needs no user accounts (see config below), so no FAB user job.
+createUserJob:
+  enabled: false
+
+config:
+  core:
+    load_examples: "False"
+    # Local-only cluster, reached by port-forward: everyone is admin, no login.
+    simple_auth_manager_all_admins: "True"
+  scheduler:
+    dag_dir_list_interval: "30"
+
+env:
+  - name: GRIDPULSE_NAMESPACE
+    value: airflow
+  - name: GRIDPULSE_TASK_IMAGE
+    value: gridpulse-task:local
