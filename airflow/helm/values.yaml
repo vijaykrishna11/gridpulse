@@ -35,10 +35,13 @@ createUserJob:
 config:
   core:
     load_examples: "False"
-    # Local-only cluster, reached by port-forward: everyone is admin, no login.
+    # Local-only cluster, reached by port-forward: Airflow's simple auth manager
+    # with everyone as admin, so there are no accounts or passwords. (The chart
+    # otherwise picks the FAB auth manager, which needs a user database.)
+    auth_manager: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
     simple_auth_manager_all_admins: "True"
-  scheduler:
-    dag_dir_list_interval: "30"
+  dag_processor:
+    refresh_interval: "30"
 
 env:
   - name: GRIDPULSE_NAMESPACE
