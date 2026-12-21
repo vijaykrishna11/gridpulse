@@ -1,0 +1,74 @@
+{
+  "command": "verify-weather-route",
+  "ok": true,
+  "checks": [
+    {
+      "name": "hf variables present",
+      "ok": true,
+      "detail": "requested 8 variables, missing none"
+    },
+    {
+      "name": "hf 24 of 24 hours filled",
+      "ok": true,
+      "detail": "variables with gaps: none"
+    },
+    {
+      "name": "pd1 variables present",
+      "ok": true,
+      "detail": "requested 8 variables, missing none"
+    },
+    {
+      "name": "pd1 24 of 24 hours filled",
+      "ok": true,
+      "detail": "variables with gaps: none"
+    }
+  ],
+  "facts": {
+    "probe_point": [
+      29.76,
+      -95.37
+    ],
+    "probe_day": "2026-12-18",
+    "weather_non_null_hours": {
+      "temperature_2m": 24,
+      "relative_humidity_2m": 24,
+      "dew_point_2m": 24,
+      "apparent_temperature": 24,
+      "precipitation": 24,
+      "cloud_cover": 24,
+      "wind_speed_10m": 24,
+      "shortwave_radiation": 24
+    },
+    "weather_history_2025-12-21_non_null_hours": {
+      "temperature_2m": 24,
+      "relative_humidity_2m": 24,
+      "dew_point_2m": 24,
+      "apparent_temperature": 24,
+      "precipitation": 24,
+      "cloud_cover": 24,
+      "wind_speed_10m": 24,
+      "shortwave_radiation": 24
+    },
+    "weather_pd1_non_null_hours": {
+      "temperature_2m": 24,
+      "relative_humidity_2m": 24,
+      "dew_point_2m": 24,
+      "apparent_temperature": 24,
+      "precipitation": 24,
+      "cloud_cover": 24,
+      "wind_speed_10m": 24,
+      "shortwave_radiation": 24
+    },
+    "weather_pd1_history_2025-12-21_non_null_hours": {
+      "temperature_2m": 24,
+      "relative_humidity_2m": 24,
+      "dew_point_2m": 24,
+      "apparent_temperature": 24,
+      "precipitation": 24,
+      "cloud_cover": 24,
+      "wind_speed_10m": 24,
+      "shortwave_radiation": 24
+    },
+    "temperature_hours_that_differ_between_feeds": 24
+  }
+}
