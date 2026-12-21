@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AIRFLOW_VERSION: "3.2.2"
-      AIRFLOW_HOME: ${{ runner.temp }}/airflow
+      AIRFLOW_HOME: /tmp/airflow-home
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
