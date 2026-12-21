@@ -167,9 +167,11 @@ LOAD_BQ = f"gridpulse load-bq --landing-root {LANDING} --out {REPORTS}/load-bq.j
 # Fails when the newest raw hour is over 36 h old, so a stalled ingest can't pass.
 RAW_FRESHNESS = "cd /app/dbt && dbt source freshness --target ci"
 DBT_BUILD = "cd /app/dbt && dbt build --target ci"
+# The cluster keeps its own MLflow store: the one on the landing branch records
+# artifact paths on the GitHub runners, which don't exist in these pods.
 FORECAST = f"""
 gridpulse forecast --holdout-days {{{{ params.holdout_days }}}} --out-dir {REPORTS}/forecast \\
-  --mlflow-uri file://{LANDING}/_mlflow/mlruns
+  --mlflow-uri file://{WORK}/mlruns
 """
 SNAPSHOT = f"""
 gridpulse snapshot --forecast-dir {REPORTS}/forecast --out {WORK}/site/data/snapshot.json

@@ -213,8 +213,12 @@ def wait_for_dag(timeout_s: int = 300) -> None:
 
 def task_states(run_id: str) -> dict[str, str]:
     out = airflow("tasks", "states-for-dag-run", DAG_ID, run_id, "-o", "json", check=False)
+    # Airflow logs "[info] ..." lines before the JSON, so start at the JSON list.
+    start = out.find('[{"')
+    if start < 0:
+        return {}
     try:
-        rows = json.loads(out[out.find("[") :])  # skip any log lines before the JSON
+        rows, _ = json.JSONDecoder().raw_decode(out, start)
     except json.JSONDecodeError:
         return {}
     return {r["task_id"]: str(r.get("state") or "none") for r in rows}
