@@ -1,0 +1,114 @@
+{
+  "command": "validate-regions",
+  "ok": true,
+  "checks": [
+    {
+      "name": "respondent facet",
+      "ok": true,
+      "detail": "83 respondents listed"
+    },
+    {
+      "name": "region CISO",
+      "ok": true,
+      "detail": "registry='California ISO' eia='California Independent System Operator'"
+    },
+    {
+      "name": "region ERCO",
+      "ok": true,
+      "detail": "registry='ERCOT' eia='Electric Reliability Council of Texas, Inc.'"
+    },
+    {
+      "name": "region PJM",
+      "ok": true,
+      "detail": "registry='PJM Interconnection' eia='PJM Interconnection, LLC'"
+    },
+    {
+      "name": "region MISO",
+      "ok": true,
+      "detail": "registry='Midcontinent ISO' eia='Midcontinent Independent System Operator, Inc.'"
+    },
+    {
+      "name": "region NYIS",
+      "ok": true,
+      "detail": "registry='New York ISO' eia='New York Independent System Operator'"
+    },
+    {
+      "name": "region ISNE",
+      "ok": true,
+      "detail": "registry='ISO New England' eia='ISO New England'"
+    },
+    {
+      "name": "region SWPP",
+      "ok": true,
+      "detail": "registry='Southwest Power Pool' eia='Southwest Power Pool'"
+    },
+    {
+      "name": "region BPAT",
+      "ok": true,
+      "detail": "registry='Bonneville Power Administration' eia='Bonneville Power Administration'"
+    },
+    {
+      "name": "region FPL",
+      "ok": true,
+      "detail": "registry='Florida Power & Light' eia='Florida Power & Light Co.'"
+    },
+    {
+      "name": "region FPC",
+      "ok": true,
+      "detail": "registry='Duke Energy Florida' eia='Duke Energy Florida, Inc.'"
+    },
+    {
+      "name": "region DUK",
+      "ok": true,
+      "detail": "registry='Duke Energy Carolinas' eia='Duke Energy Carolinas'"
+    },
+    {
+      "name": "region SOCO",
+      "ok": true,
+      "detail": "registry='Southern Company' eia='Southern Company Services, Inc. - Trans'"
+    },
+    {
+      "name": "region TVA",
+      "ok": true,
+      "detail": "registry='Tennessee Valley Authority' eia='Tennessee Valley Authority'"
+    },
+    {
+      "name": "region PACE",
+      "ok": true,
+      "detail": "registry='PacifiCorp East' eia='PacifiCorp East'"
+    },
+    {
+      "name": "region PACW",
+      "ok": true,
+      "detail": "registry='PacifiCorp West' eia='PacifiCorp West'"
+    },
+    {
+      "name": "region AZPS",
+      "ok": true,
+      "detail": "registry='Arizona Public Service' eia='Arizona Public Service Company'"
+    },
+    {
+      "name": "region SRP",
+      "ok": true,
+      "detail": "registry='Salt River Project' eia='Salt River Project Agricultural Improvement and Power District'"
+    },
+    {
+      "name": "region NEVP",
+      "ok": true,
+      "detail": "registry='Nevada Power' eia='Nevada Power Company'"
+    },
+    {
+      "name": "region PSCO",
+      "ok": true,
+      "detail": "registry='Public Service Co. of Colorado' eia='Public Service Company of Colorado'"
+    },
+    {
+      "name": "region LDWP",
+      "ok": true,
+      "detail": "registry='Los Angeles Dept. of Water & Power' eia='Los Angeles Department of Water and Power'"
+    }
+  ],
+  "facts": {
+    "live_respondent_count": 83
+  }
+}
