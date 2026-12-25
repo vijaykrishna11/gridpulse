@@ -1,0 +1,137 @@
+{
+  "finished_at": "2026-12-25T18:52:56Z",
+  "git_sha": "ba854acc9764f14ec0cf4d3a2457debaeebabc70",
+  "github_run_url": "https://github.com/vijaykrishna11/gridpulse/actions/runs/51831774124",
+  "gridpulse_version": "0.1.0",
+  "params": {
+    "ahead_days": 1,
+    "end": "2026-12-25",
+    "regions": [
+      "CISO",
+      "ERCO",
+      "PJM",
+      "MISO",
+      "NYIS",
+      "ISNE",
+      "SWPP",
+      "BPAT",
+      "FPL",
+      "FPC",
+      "DUK",
+      "SOCO",
+      "TVA",
+      "PACE",
+      "PACW",
+      "AZPS",
+      "SRP",
+      "NEVP",
+      "PSCO",
+      "LDWP"
+    ],
+    "sources": [
+      "eia",
+      "weather",
+      "weather_pd1"
+    ],
+    "start": "2026-12-23",
+    "types": [
+      "D",
+      "DF"
+    ]
+  },
+  "revisions_object": "source=eia930_revisions/detected_date=2026-12-25/run=gh-51831774124-1.ndjson.gz",
+  "run_id": "gh-51831774124-1",
+  "sources": {
+    "eia930": {
+      "api_version": "2.1.14",
+      "duplicates_dropped": 0,
+      "expected_rows": 3840,
+      "null_values": 0,
+      "partitions": {
+        "created": 17,
+        "revised": 50,
+        "unchanged": 73
+      },
+      "request_seconds": 1.5,
+      "requests": 1,
+      "revisions": {
+        "added": 444,
+        "changed": 242
+      },
+      "rows": 2927,
+      "rows_by_type_respondent": {
+        "D": {
+          "AZPS": 67,
+          "BPAT": 67,
+          "CISO": 67,
+          "DUK": 67,
+          "ERCO": 67,
+          "FPC": 67,
+          "FPL": 67,
+          "ISNE": 67,
+          "LDWP": 67,
+          "MISO": 67,
+          "NEVP": 67,
+          "NYIS": 67,
+          "PACE": 67,
+          "PACW": 67,
+          "PJM": 67,
+          "PSCO": 67,
+          "SOCO": 67,
+          "SRP": 67,
+          "SWPP": 67,
+          "TVA": 67
+        },
+        "DF": {
+          "AZPS": 80,
+          "BPAT": 81,
+          "CISO": 81,
+          "DUK": 78,
+          "ERCO": 79,
+          "FPC": 78,
+          "FPL": 78,
+          "ISNE": 78,
+          "LDWP": 81,
+          "MISO": 78,
+          "NEVP": 81,
+          "NYIS": 78,
+          "PACE": 80,
+          "PACW": 81,
+          "PJM": 78,
+          "PSCO": 80,
+          "SOCO": 79,
+          "SRP": 80,
+          "SWPP": 79,
+          "TVA": 79
+        }
+      }
+    },
+    "open_meteo_hf": {
+      "partitions": {
+        "revised": 38,
+        "unchanged": 76
+      },
+      "points": 38,
+      "request_seconds": 18.5,
+      "requests": 38,
+      "revisions": {
+        "changed": 500
+      },
+      "rows": 2736
+    },
+    "open_meteo_pd1": {
+      "partitions": {
+        "revised": 38,
+        "unchanged": 114
+      },
+      "points": 38,
+      "request_seconds": 140.9,
+      "requests": 38,
+      "revisions": {
+        "changed": 399
+      },
+      "rows": 3648
+    }
+  },
+  "started_at": "2026-12-25T18:50:14Z"
+}
