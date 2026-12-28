@@ -1,3 +1,6 @@
+<!-- Portfolio visual header: insert at top of README.md, above existing title. Keep existing content below. -->
+![GridPulse](docs/assets/banner.svg)
+
 # GridPulse
 
 [![ci](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml)
