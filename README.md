@@ -1,22 +1,43 @@
-<!-- Portfolio visual header: insert at top of README.md, above existing title. Keep existing content below. -->
-![GridPulse](docs/assets/banner.svg)
+![GridPulse — Texas city at dusk, power lines glowing over the skyline (illustration)](docs/assets/hero-illustration.png)
 
 # GridPulse
 
-[![ci](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml)
+### The city breathes in electricity. We forecast the next breath.
 
-An hourly US electricity-demand pipeline that ends in an **externally anchored** ML
-result: a day-ahead demand forecaster benchmarked against the U.S. Energy Information
-Administration's own published day-ahead forecast for the same hours.
+[▶ Take the interactive night tour](docs/walkthrough.html) · [Live page](https://vijaykrishna11.github.io/gridpulse/) · [API](https://gridpulse-iota-liard.vercel.app)
 
-* **Source:** EIA-930 hourly demand (`D`) and EIA day-ahead demand forecast (`DF`) for
-  20 balancing authorities, plus hourly *forecast* weather from Open-Meteo.
-* **Cloud + data engineering:** idempotent ingest into a versioned landing zone,
-  BigQuery load, dbt star schema, data-quality gates, revision tracking, scheduled on
-  GitHub Actions.
-* **ML:** gradient-boosted day-ahead forecaster tracked with MLflow, scored against EIA.
-* **Serving:** FastAPI (Vercel Hobby), Streamlit dashboard, static GitHub Pages snapshot.
-* **Cost:** $0. No component needs a payment method. See [decisions](docs/decisions.md).
+![Animated night city — windows light up as demand rises and falls](docs/assets/scene.svg)
+
+## Tonight, in plain words
+
+Every evening, millions of people come home at roughly the same time. Lights, air conditioners, ovens, chargers — demand surges like a wave. Power companies must guess that wave **a day ahead, hour by hour**, because electricity can't be stockpiled in a warehouse.
+
+GridPulse makes that guess for **20 US grid regions**, then does something most forecasters avoid: it **grades itself against the U.S. Energy Information Administration's own published forecast**, on the same hours, in public.
+
+## The scoreboard (both halves)
+
+| | MAPE — lower is better |
+|---|---|
+| **GridPulse** | **6.03%** |
+| EIA forecast | 8.90% |
+| Naive baseline | 9.42% |
+
+And the half that keeps us honest: **EIA still wins 11 of 20 regions** (ERCOT included: 1.12% vs our 3.40%), and GridPulse tends to guess low by ~420 MWh/h. The headline is an average, not a win everywhere.
+
+## How the wave is made
+
+`EIA API + weather → contract-checked ingest → BigQuery/dbt star schema → gradient-boosted forecaster (MLflow) → FastAPI + Streamlit + GitHub Pages`
+
+Every stage has quality gates; a bad hour of data fails loudly instead of silently poisoning tomorrow's guess.
+
+## Try it
+
+- Live: https://vijaykrishna11.github.io/gridpulse/
+- API docs: https://gridpulse-iota-liard.vercel.app/docs
+- Dashboard: https://vijay-gridpulse.streamlit.app
+
+---
+*Hero image is an illustration created for this project, not a screenshot. Numbers are from this repo's documented results.*
 
 ## In plain words
 
@@ -393,3 +414,8 @@ logged to the revisions ledger. Details: [data contracts](docs/data-contracts.md
 ## License
 
 MIT
+
+## Additional links (preserved from previous README)
+
+- <https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml>
+- <https://github.com/vijaykrishna11/gridpulse/actions/workflows/ci.yml/badge.svg>
