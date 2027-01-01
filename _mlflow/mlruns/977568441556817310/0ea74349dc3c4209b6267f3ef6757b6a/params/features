@@ -1,0 +1,1 @@
+region_idx,hour_of_day,day_of_week,month,is_holiday,lag_48,lag_72,lag_168,d1_temperature_2m,d1_relative_humidity_2m,d1_dew_point_2m,d1_apparent_temperature,d1_precipitation,d1_cloud_cover,d1_wind_speed_10m,d1_shortwave_radiation
